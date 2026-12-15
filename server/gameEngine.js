@@ -352,38 +352,54 @@ function computeValidMoves(room, player, dice) {
     // 3. ĐANG TRÊN ĐƯỜNG CHẠY NGOÀI (0 .. doorProgress - 1):
     // Luật KHÔNG ĐƯỢC VƯỢT bất kỳ quân nào (của mình hay đối thủ) chắn trên đường đi!
     if (horse.progress >= 0 && horse.progress < doorProgress) {
-      const nextProgress = horse.progress + totalSteps;
-      // Phải dừng đúng ở cửa chuồng trước khi leo chuồng, không được đi vượt qua cửa chuồng
-      if (nextProgress > doorProgress) continue;
-
-      // Kiểm tra TẤT CẢ các ô trung gian từ progress + 1 đến nextProgress - 1
-      let blocked = false;
-      for (let step = horse.progress + 1; step < nextProgress; step++) {
-        const midTile = getGlobalTile(room, player, step);
-        if (findAnyHorseAtGlobalTile(room, midTile)) {
-          blocked = true;
-          break;
-        }
+      // Thử đi bằng tổng 2 xúc xắc trước; nếu tổng bị lố qua cửa chuồng (vd còn cách cửa 1 ô khi chơi 2 viên),
+      // cho phép tách dùng 1 viên xúc xắc (ưu tiên viên đi đúng cửa chuồng, rồi đến viên lớn hơn) để không bao giờ bị kẹt!
+      const stepOptions = [totalSteps];
+      if (dice.length === 2 && horse.progress + totalSteps > doorProgress) {
+        const distToDoor = doorProgress - horse.progress;
+        const singles = Array.from(new Set(dice)).sort((a, b) => {
+          if (a === distToDoor) return -1;
+          if (b === distToDoor) return 1;
+          return b - a;
+        });
+        stepOptions.push(...singles);
       }
-      if (blocked) continue;
 
-      // Kiểm tra ô đích: không được đè lên quân của chính mình; nếu có địch trên ô sao an toàn cũng không được đè
-      const targetTile = getGlobalTile(room, player, nextProgress);
-      const occupant = findAnyHorseAtGlobalTile(room, targetTile);
-      if (occupant && occupant.player.id === player.id) continue;
+      for (const stepVal of stepOptions) {
+        const nextProgress = horse.progress + stepVal;
+        // Phải dừng đúng ở cửa chuồng trước khi leo chuồng, không được đi vượt qua cửa chuồng
+        if (nextProgress > doorProgress) continue;
 
-      const kickTarget = findKickableOpponent(room, player.id, targetTile);
-      if (occupant && !kickTarget) continue; // Có đối thủ đứng trên ô sao an toàn -> bị cản!
+        // Kiểm tra TẤT CẢ các ô trung gian từ progress + 1 đến nextProgress - 1
+        let blocked = false;
+        for (let step = horse.progress + 1; step < nextProgress; step++) {
+          const midTile = getGlobalTile(room, player, step);
+          if (findAnyHorseAtGlobalTile(room, midTile)) {
+            blocked = true;
+            break;
+          }
+        }
+        if (blocked) continue;
 
-      moves.push({
-        horseId: horse.id,
-        type: 'move',
-        fromProgress: horse.progress,
-        toProgress: nextProgress,
-        targetTile,
-        willKick: Boolean(kickTarget),
-        steps: totalSteps,
-      });
+        // Kiểm tra ô đích: không được đè lên quân của chính mình; nếu có địch trên ô sao an toàn cũng không được đè
+        const targetTile = getGlobalTile(room, player, nextProgress);
+        const occupant = findAnyHorseAtGlobalTile(room, targetTile);
+        if (occupant && occupant.player.id === player.id) continue;
+
+        const kickTarget = findKickableOpponent(room, player.id, targetTile);
+        if (occupant && !kickTarget) continue; // Có đối thủ đứng trên ô sao an toàn -> bị cản!
+
+        moves.push({
+          horseId: horse.id,
+          type: 'move',
+          fromProgress: horse.progress,
+          toProgress: nextProgress,
+          targetTile,
+          willKick: Boolean(kickTarget),
+          steps: stepVal,
+        });
+        break; // Chọn phương án hợp lệ tốt nhất cho quân này
+      }
       continue;
     }
 

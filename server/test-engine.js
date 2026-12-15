@@ -93,4 +93,14 @@ assert.strictEqual(winRes.moveResult.gameOver, true);
 assert.strictEqual(room4.status, 'finished');
 assert.strictEqual(room4.winnerId, 'p1');
 
-console.log('✅ All authentic Cờ Cá Ngựa rule tests passed (No-Jump Blocking, Door Entry, Step & Exact Climbing, Win Condition)!');
+// 6. Test 2-DICE SOFT-LOCK FIX (1 tile away from Door 1 -> rolling [1, 5] uses single die 1 to land on Door 1!)
+const room2d = engine.createRoom('TEST2D', { id: 'p1', name: 'Đỏ' });
+assert.strictEqual(engine.updateSettings(room2d, { maxPlayers: 4, horsesPerPlayer: 4, diceCount: 2 }).ok, true);
+assert.strictEqual(engine.addPlayerToRoom(room2d, { id: 'p2', name: 'Xanh' }).ok, true);
+assert.strictEqual(engine.startGame(room2d).ok, true);
+room2d.players[0].horses[0].progress = 44; // 1 tile before Door 1 (45)
+const moves2d = engine.computeValidMoves(room2d, room2d.players[0], [1, 5]);
+const doorMove = moves2d.find((m) => m.horseId === 0);
+assert.ok(doorMove && doorMove.toProgress === 45 && doorMove.steps === 1, 'With 2 dice [1,5], horse 1 tile before Door 1 must use die 1 to land on Door 1');
+
+console.log('✅ All authentic Cờ Cá Ngựa rule tests passed (No-Jump Blocking, Door Entry, Step & Exact Climbing, 2-Dice Door Fix, Win Condition)!');
