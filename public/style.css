@@ -1150,18 +1150,22 @@ body::before {
   border: 2px solid #FFFFFF;
 }
 
-/* ==================== FLOATING CHAT & LOG POPOVER ==================== */
+/* ==================== FLOATING CHAT & LOG POPOVER (GÓC TRÁI) ==================== */
 .floating-popover {
   position: fixed;
-  right: 16px;
-  bottom: 84px;
-  width: min(350px, calc(100vw - 32px));
+  left: 14px;
+  top: 58px;
+  right: auto;
+  bottom: auto;
+  width: min(350px, calc(100vw - 28px));
+  max-height: calc(100dvh - 74px);
+  overflow-y: auto;
   background: linear-gradient(180deg, #FFFBF0 0%, #FBEED3 100%);
   border: 3.5px solid #522E14;
   border-radius: 20px;
   padding: 12px;
   box-shadow: 0 7px 0 #522E14, 0 18px 36px rgba(34, 18, 6, 0.45);
-  z-index: 45;
+  z-index: 85;
   animation: popBubble 0.18s ease-out;
 }
 
@@ -1558,17 +1562,20 @@ body::before {
     font-size: 13px;
   }
   .floating-popover {
-    right: 8px;
-    bottom: 8px;
-    width: min(310px, 55vw);
-    max-height: 90dvh;
+    left: 6px;
+    top: 6px;
+    right: auto;
+    bottom: auto;
+    width: min(300px, 56vw);
+    max-height: calc(100dvh - 12px);
     padding: 8px;
+    z-index: 85;
   }
   .chat-feed {
-    height: 115px;
+    height: 76px;
   }
   .log-feed {
-    height: 165px;
+    height: 150px;
   }
 }
 
