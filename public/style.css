@@ -565,20 +565,18 @@ body::before {
 }
 
 .action-hint {
-  position: absolute;
-  top: 6px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 26;
-  padding: 5px 14px;
-  border-radius: 999px;
+  padding: 4px 10px;
+  border-radius: 12px;
   background: linear-gradient(180deg, #FFF5CC 0%, #FFE27A 100%);
-  border: 2.5px solid #522E14;
+  border: 2px solid #522E14;
   color: #522E14;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 900;
-  white-space: nowrap;
-  box-shadow: 0 3px 0 #522E14;
+  line-height: 1.25;
+  text-align: right;
+  max-width: 152px;
+  box-shadow: 0 2.5px 0 #522E14;
+  pointer-events: none;
 }
 
 /* MAXIMUM FULL-SCREEN 3D BOARD SIZING */
@@ -1531,13 +1529,11 @@ body::before {
     box-shadow: 0 2.5px 0 #522E14;
   }
   .action-hint {
-    font-size: 10px;
+    font-size: 9.5px;
     line-height: 1.2;
-    padding: 3px 10px;
-    top: 4px;
-    max-width: 92%;
-    white-space: normal;
-    text-align: center;
+    padding: 3px 7px;
+    max-width: 128px;
+    text-align: right;
   }
 
   /* Floating Chat Popover compact in landscape */

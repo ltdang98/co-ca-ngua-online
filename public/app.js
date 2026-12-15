@@ -867,7 +867,7 @@
     const isMyTurn = room.status === 'playing' && room.currentTurnPlayerId === playerId;
     const hintEl = document.getElementById('action-hint');
     if (!isAnimBusy && !activeHopAnim && isMyTurn && room.turnPhase === 'move') {
-      hintEl.textContent = `👆 Chọn 1 trong ${room.validMoves.length} chiến mã Chibi đang phát sáng trên bàn!`;
+      hintEl.textContent = `👆 Chọn ${room.validMoves.length} ngựa đang nhún!`;
       hintEl.classList.remove('hidden');
     } else {
       hintEl.classList.add('hidden');
