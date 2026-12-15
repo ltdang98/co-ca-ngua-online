@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Cờ Cá Ngựa Party • Chibi Picnic (2–8 Người)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div id="app-shell" class="app-shell">
+    <!-- TOP BAR (visible on Home & Lobby; hidden in-game so board fills 96% height!) -->
+    <header id="main-topbar" class="topbar">
+      <div class="topbar-side">
+        <button id="btn-rules" class="wood-btn wood-btn-icon" title="Luật chơi">📜</button>
+        <button id="btn-leave" class="wood-btn wood-btn-sm hidden">🚪 Rời phòng</button>
+      </div>
+
+      <div class="wood-sign">
+        <span style="font-size:20px;">🐴</span>
+        <h1 id="signboard-title" class="text-stroke-brown">CỜ CÁ NGỰA • CHIBI PICNIC</h1>
+        <span style="font-size:20px;display:inline-block;transform:scaleX(-1);">🐴</span>
+      </div>
+
+      <div class="topbar-side">
+        <button id="btn-mute" class="wood-btn wood-btn-icon" title="Bật / Tắt âm thanh">🔊</button>
+      </div>
+    </header>
+
+    <!-- ==================== SCREEN 1: HOME ==================== -->
+    <main id="screen-home" class="home-grid">
+      <section class="wood-panel">
+        <h2 class="panel-title">🎒 Chuẩn bị vào bàn Picnic</h2>
+        <label style="display:block;font-size:12px;font-weight:800;color:var(--muted);margin-bottom:5px;">Tên của bạn</label>
+        <input id="input-name" class="input" type="text" maxlength="18" placeholder="Nhập tên (vd: Minh, Bông, Na...)" />
+
+        <label style="display:block;font-size:12px;font-weight:800;color:var(--muted);margin-top:12px;">Chọn nhân vật Chibi (12 mẫu)</label>
+        <div id="avatar-picker" class="avatar-picker"></div>
+
+        <div style="margin-top:16px;">
+          <button id="btn-create-room" class="gold-roll-btn" style="width:100%;">
+            ✨ TẠO PHÒNG MỚI (2–8 NGƯỜI)
+          </button>
+        </div>
+
+        <div class="divider">hoặc nhập mã phòng bạn bè</div>
+
+        <div style="display:flex;gap:8px;">
+          <input id="input-room-code" class="input" type="text" maxlength="8" placeholder="Mã phòng (vd: A8K2P)" style="text-transform:uppercase;font-family:monospace;" />
+          <button id="btn-join-room" class="green-btn" style="white-space:nowrap;">Vào phòng</button>
+        </div>
+      </section>
+
+      <section class="wood-panel" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
+        <div>
+          <h2 class="panel-title">🌳 Cờ Cá Ngựa Chibi Picnic</h2>
+          <ul style="list-style:none;display:flex;flex-direction:column;gap:9px;font-size:13px;font-weight:700;color:#5A3418;">
+            <li>🏡 <strong>Full màn hình + Avatar 4–8 góc:</strong> Bàn cờ gỗ to rõ ở giữa, thẻ chân dung Chibi bao quanh đúng góc bàn.</li>
+            <li>♞ <strong>8 Chiến mã PNG siêu nét:</strong> Đủ 8 màu riêng biệt, tự đổi bàn Cổ điển (4 người) hoặc Bát giác (6–8 người).</li>
+            <li>🤖 <strong>Bot AI thông minh:</strong> Thiếu người vẫn bấm "Lấp đầy Bot" chơi ngay.</li>
+            <li>💬 <strong>Chat & Bong bóng thoại trực tiếp:</strong> Tin nhắn hiện thẳng thành bong bóng ngay cạnh avatar góc bàn!</li>
+          </ul>
+        </div>
+        <div style="font-size:12px;font-weight:800;padding:10px 12px;border-radius:14px;background:#FFF3C4;border:2px solid #E58C0A;color:#522E14;">
+          💡 <strong>Mẹo test nhanh:</strong> Tạo phòng → bấm <strong>🤖 Lấp đầy Bot</strong> → bấm <strong>🚀 Bắt đầu</strong> để vào bàn cờ full màn hình ngay!
+        </div>
+      </section>
+    </main>
+
+    <!-- ==================== SCREEN 2: LOBBY ==================== -->
+    <main id="screen-lobby" class="lobby-grid hidden">
+      <section class="wood-panel">
+        <div class="room-code-box">
+          <div>
+            <div style="font-size:12px;font-weight:800;color:var(--muted);">Mã phòng Picnic</div>
+            <div style="display:flex;align-items:center;gap:10px;margin-top:2px;">
+              <span id="lobby-code" class="room-code">-----</span>
+              <button id="btn-copy-link" class="wood-btn wood-btn-sm">📋 Copy link mời</button>
+            </div>
+          </div>
+          <span id="lobby-player-count" class="timer-pill">1 / 8 người</span>
+        </div>
+
+        <div id="lobby-slots" class="slots-grid"></div>
+
+        <div id="host-lobby-actions" style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;margin-bottom:14px;">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button id="btn-add-bot" class="wood-btn wood-btn-sm">🤖 +1 Bot</button>
+            <button id="btn-fill-bots" class="wood-btn wood-btn-sm">🤖 Lấp đầy Bot</button>
+          </div>
+          <button id="btn-start-game" class="green-btn">🚀 BẮT ĐẦU VÁN ĐẤU</button>
+        </div>
+
+        <!-- Lobby Chat -->
+        <div style="padding-top:12px;border-top:2px dashed rgba(134,76,29,0.3);">
+          <div style="font-size:12px;font-weight:900;color:#522E14;margin-bottom:7px;">💬 Chat phòng chờ</div>
+          <div id="lobby-chat-feed" class="chat-feed" style="height:140px;"></div>
+          <form id="lobby-chat-form" class="chat-form">
+            <input id="lobby-chat-input" class="input" type="text" maxlength="140" placeholder="Nhắn mọi người sẵn sàng..." />
+            <button type="submit" class="wood-btn wood-btn-sm">Gửi</button>
+          </form>
+        </div>
+      </section>
+
+      <section class="wood-panel">
+        <h2 class="panel-title">⚙️ Tùy chỉnh luật phòng</h2>
+        <p id="settings-hint" style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:12px;">Chủ phòng có thể chỉnh luật trước khi bắt đầu.</p>
+
+        <div class="setting-row">
+          <div>
+            <div style="font-weight:900;">Số người tối đa</div>
+            <div style="font-size:11px;color:var(--muted);">4 người: Cổ điển • 6–8: Bát giác</div>
+          </div>
+          <select id="set-max-players" class="select">
+            <option value="4" selected>4 người (Cổ điển)</option>
+            <option value="6">6 người (Bát giác)</option>
+            <option value="8">8 người (Bát giác)</option>
+          </select>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div style="font-weight:900;">Số chiến mã / người</div>
+            <div style="font-size:11px;color:var(--muted);">4 quân chuẩn truyền thống</div>
+          </div>
+          <select id="set-horses" class="select">
+            <option value="2">2 quân (Siêu tốc)</option>
+            <option value="3">3 quân (Cân bằng)</option>
+            <option value="4" selected>4 quân (Truyền thống)</option>
+          </select>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div style="font-weight:900;">Số viên xúc xắc</div>
+            <div style="font-size:11px;color:var(--muted);">2 viên chạy nhanh & dễ ra quân</div>
+          </div>
+          <select id="set-dice" class="select">
+            <option value="1">1 viên (1 hoặc 6 ra quân)</option>
+            <option value="2" selected>2 viên (Đôi / 1-6 ra quân)</option>
+          </select>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div style="font-weight:900;">Thời gian mỗi lượt</div>
+            <div style="font-size:11px;color:var(--muted);">Hết giờ máy tự đi giùm</div>
+          </div>
+          <select id="set-timer" class="select">
+            <option value="15">15 giây</option>
+            <option value="20" selected>20 giây</option>
+            <option value="30">30 giây</option>
+          </select>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div style="font-weight:900;">Luật leo chuồng</div>
+            <div style="font-size:11px;color:var(--muted);">Thống nhất trước khi chơi</div>
+          </div>
+          <select id="set-climb-rule" class="select">
+            <option value="step" selected>Dịch từng bậc (4+1→5)</option>
+            <option value="exact">Đổ đúng số bậc (ra 5→ô 5)</option>
+          </select>
+        </div>
+
+        <label class="setting-row" style="cursor:pointer;">
+          <div>
+            <div style="font-weight:900;">Ô Sao An Toàn (☆)</div>
+            <div style="font-size:11px;color:var(--muted);">Tắt = chuẩn truyền thống (đá mọi ô)</div>
+          </div>
+          <input id="set-safe" type="checkbox" style="width:19px;height:19px;accent-color:#E58C0A;" />
+        </label>
+      </section>
+    </main>
+
+    <!-- ==================== SCREEN 3: FULL-SCREEN IN-GAME ARENA ==================== -->
+    <main id="screen-game" class="arena-wrapper hidden">
+      <div class="arena-main">
+        <!-- LEFT SIDE RAIL: Mini Title + Tools | Left Corner Avatars -->
+        <aside class="side-rail side-rail-left">
+          <div class="side-utility-box">
+            <div class="mini-title-pill">
+              <span>🐴</span>
+              <span id="game-room-code" style="font-family:monospace;">-----</span>
+            </div>
+            <div class="mini-btn-row">
+              <button id="btn-rules-ig" class="wood-btn wood-btn-mini" title="Luật chơi">📜</button>
+              <button id="btn-mute-ig" class="wood-btn wood-btn-mini" title="Âm thanh">🔊</button>
+              <button id="btn-leave-ig" class="wood-btn wood-btn-mini" title="Rời phòng">🚪</button>
+            </div>
+          </div>
+
+          <div id="corner-col-left" class="corner-col corner-col-left"></div>
+        </aside>
+
+        <!-- CENTER: MAXIMUM FULL-SCREEN BOARD + CENTER DICE OVERLAY -->
+        <div class="arena-board-center">
+          <div id="action-hint" class="action-hint hidden">✨ Bấm chọn chiến mã Chibi đang phát sáng trên bàn!</div>
+
+          <div id="board-frame" class="board-frame">
+            <div id="kick-banner" class="kick-banner hidden">💥 ĐÁ BAY VỀ CHUỒNG!</div>
+            <div id="emote-layer" class="emote-layer"></div>
+
+            <!-- 3D Tilted 4-Player Board Layer -->
+            <div id="board-3d-4p" class="board-3d-4p hidden">
+              <img src="/assets/board_tilted_4p.png" alt="Bàn cờ cá ngựa 3D" class="board-bg-3d" />
+              <div id="pieces-layer-3d" class="pieces-layer-3d"></div>
+            </div>
+
+            <!-- 3D Tilted 8-Player Octagon Board Layer -->
+            <div id="board-stage" class="board-stage">
+              <svg id="board-svg" viewBox="0 0 640 640"></svg>
+            </div>
+          </div>
+
+          <!-- Center-Screen Dice Overlay (shows on your turn to click Roll, or animates & fades for others) -->
+          <div id="dice-center-overlay" class="dice-center-overlay hidden">
+            <div class="dice-center-card">
+              <div id="dice-overlay-title" class="dice-overlay-title">⭐ LƯỢT CỦA BẠN</div>
+              <div class="dice-pair dice-pair-lg">
+                <div id="die-1" class="dice-3d dice-3d-lg"></div>
+                <div id="die-2" class="dice-3d dice-3d-lg"></div>
+              </div>
+              <button id="btn-roll" class="gold-roll-btn center-roll-btn">
+                🎲 ĐỔ XÚC XẮC
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT SIDE RAIL: Timer + Turn + Chat/Log | Right Corner Avatars -->
+        <aside class="side-rail side-rail-right">
+          <div class="side-utility-box" style="align-items:flex-end;">
+            <div class="mini-btn-row">
+              <span id="timer-pill" class="timer-pill">⏱ --s</span>
+              <button id="btn-toggle-chat" class="wood-btn wood-btn-mini" style="position:relative;" title="Chat & Biểu cảm">
+                💬
+                <span id="chat-unread-dot" class="unread-dot hidden"></span>
+              </button>
+              <button id="btn-toggle-log" class="wood-btn wood-btn-mini" title="Nhật ký ván đấu">📋</button>
+            </div>
+            <span id="turn-pill" class="turn-pill">Đang tải...</span>
+          </div>
+
+          <div id="corner-col-right" class="corner-col corner-col-right"></div>
+        </aside>
+      </div>
+
+      <!-- Floating Chat Popover (includes Emotes + Quick Chat + Live Messages) -->
+      <div id="chat-popover" class="floating-popover hidden">
+        <div class="popover-header">
+          <span class="font-display" style="font-size:15px;font-weight:800;color:#522E14;">💬 Chat & Biểu cảm</span>
+          <button id="btn-close-chat" class="popover-close">×</button>
+        </div>
+        <div id="game-chat-feed" class="chat-feed"></div>
+        <div class="chat-emote-bar">
+          <button type="button" class="emote-btn" data-emote="😂" title="Haha!">😂</button>
+          <button type="button" class="emote-btn" data-emote="😭" title="Huhu!">😭</button>
+          <button type="button" class="emote-btn" data-emote="😡" title="Cay cú">😡</button>
+          <button type="button" class="emote-btn" data-emote="🔥" title="Cháy quá">🔥</button>
+          <button type="button" class="emote-btn" data-emote="🐎" title="Chạy lẹ">🐎</button>
+          <button type="button" class="emote-btn" data-emote="👏" title="Hay lắm">👏</button>
+        </div>
+        <div class="quick-chat-row">
+          <button class="quick-chip" data-msg="Đừng đá tui nha! 😭">Đừng đá tui!</button>
+          <button class="quick-chip" data-msg="Tới công chuyện luôn 🔥">Tới công chuyện 🔥</button>
+          <button class="quick-chip" data-msg="Hên vãi 😂">Hên vãi 😂</button>
+          <button class="quick-chip" data-msg="Nhanh lên bạn ơi ⏳">Nhanh lên!</button>
+        </div>
+        <form id="game-chat-form" class="chat-form">
+          <input id="game-chat-input" class="input" type="text" maxlength="140" placeholder="Nhắn gì đó khịa bạn bè..." />
+          <button type="submit" class="wood-btn wood-btn-sm">Gửi</button>
+        </form>
+      </div>
+
+      <!-- Floating Log Popover -->
+      <div id="log-popover" class="floating-popover hidden">
+        <div class="popover-header">
+          <span class="font-display" style="font-size:15px;font-weight:800;color:#522E14;">📜 Diễn biến ván đấu</span>
+          <button id="btn-close-log" class="popover-close">×</button>
+        </div>
+        <div id="game-log-feed" class="log-feed"></div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Rules Modal -->
+  <div id="rules-modal" class="modal-backdrop hidden">
+    <div class="modal-box" style="text-align:left;">
+      <h2 class="panel-title" style="text-align:center;font-size:20px;">📜 Luật Chơi Cờ Cá Ngựa</h2>
+      <ul style="list-style:none;display:flex;flex-direction:column;gap:8px;font-size:13px;font-weight:700;color:#522E14;margin:12px 0 18px;">
+        <li>🚩 <strong>Ra quân:</strong> 1 xúc xắc cần đổ ra <strong>1 hoặc 6</strong>; 2 xúc xắc cần <strong>cặp đôi</strong> hoặc có mặt <strong>1 / 6</strong>.</li>
+        <li>🚧 <strong>Không được vượt:</strong> Tuyệt đối không được nhảy qua đầu bất kỳ quân nào đang chắn trên đường đi (kể cả quân mình hay đối thủ).</li>
+        <li>💥 <strong>Đá quân (+200🪙):</strong> Đi trúng ô đối thủ sẽ đá quân đó bay về chuồng (trừ ô Sao An Toàn ☆).</li>
+        <li>🪜 <strong>Vào & Leo chuồng:</strong> Dừng ngay cửa chuồng (ô 1), đổ số nào (1–6) tiến thẳng lên bậc tương ứng. Trong chuồng đi theo luật phòng (<em>Dịch từng bậc</em> hoặc <em>Đổ đúng số bậc</em>), không nhảy qua quân mình. Xếp kín các bậc trên cùng là thắng!</li>
+      </ul>
+      <button id="btn-close-rules" class="gold-roll-btn" style="width:100%;">Đã hiểu, chiến thôi! 🐴</button>
+    </div>
+  </div>
+
+  <!-- Victory Modal -->
+  <div id="victory-modal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div style="font-size:56px;margin-bottom:6px;">🏆</div>
+      <h2 id="victory-title" class="font-display" style="font-size:22px;font-weight:800;color:#522E14;margin-bottom:6px;">CHIẾN THẮNG!</h2>
+      <p id="victory-sub" style="font-size:13px;font-weight:700;color:var(--muted);margin-bottom:18px;"></p>
+      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+        <button id="btn-rematch" class="gold-roll-btn">🔄 Về phòng chờ chơi lại</button>
+        <button id="btn-close-victory" class="wood-btn">Xem bàn cờ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile Portrait Rotate Overlay (chỉ hiện khi điện thoại đang để dọc) -->
+  <div id="rotate-overlay" class="rotate-overlay">
+    <div class="rotate-card">
+      <div class="rotate-phone-icon">📱</div>
+      <h2 class="font-display text-stroke-brown" style="font-size:22px;font-weight:800;color:#FFE999;">
+        XOAY NGANG ĐIỆN THOẠI
+      </h2>
+      <p style="font-size:13px;font-weight:800;color:#FFF5D6;margin-top:6px;">
+        Cờ Cá Ngựa Party 2D được thiết kế tối ưu cho <strong>màn hình ngang</strong> để bàn cờ to rõ nhất!
+      </p>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/sfx.js"></script>
+  <script src="/chibi-art.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

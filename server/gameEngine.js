@@ -1,0 +1,676 @@
+const PLAYER_SLOTS = [
+  { slot: 0, color: '#E44D4D', light: '#FDE0E0', dark: '#A62525', label: 'Đỏ',      avatar: 'avatar_05_girl_twintails',   horseImg: '/assets/horses/horse_red.png' },
+  { slot: 1, color: '#F97316', light: '#FFEDD5', dark: '#9A3412', label: 'Cam',     avatar: 'avatar_09_girl_orange_buns', horseImg: '/assets/horses/horse_orange.png' },
+  { slot: 2, color: '#F5C22E', light: '#FFF5CC', dark: '#B37D00', label: 'Vàng',    avatar: 'avatar_07_girl_yellow_bow',  horseImg: '/assets/horses/horse_yellow.png' },
+  { slot: 3, color: '#43A854', light: '#DCF5DF', dark: '#206B2E', label: 'Xanh Lá', avatar: 'avatar_06_boy_bandana',      horseImg: '/assets/horses/horse_green.png' },
+  { slot: 4, color: '#06B6D4', light: '#CFFAFE', dark: '#155E75', label: 'Ngọc',    avatar: 'avatar_10_girl_teal_beanie', horseImg: '/assets/horses/horse_teal.png' },
+  { slot: 5, color: '#4493E6', light: '#DCEEFF', dark: '#2260A8', label: 'Dương',   avatar: 'avatar_03_boy_cap',          horseImg: '/assets/horses/horse_blue.png' },
+  { slot: 6, color: '#8B5CF6', light: '#EDE9FE', dark: '#5B21B6', label: 'Tím',     avatar: 'avatar_08_boy_purple_beanie',horseImg: '/assets/horses/horse_purple.png' },
+  { slot: 7, color: '#EC4899', light: '#FCE7F3', dark: '#9D174D', label: 'Hồng',    avatar: 'avatar_11_girl_pink_bob',    horseImg: '/assets/horses/horse_pink.png' },
+];
+
+const CLASSIC4_SLOT_MAP = [0, 5, 2, 3]; // Đỏ (TL), Xanh Dương (TR), Vàng (BR), Xanh Lá (BL) — khớp board_tilted_4p.png
+const CLASSIC4_START_OFFSETS = [0, 12, 24, 35];
+const CLASSIC4_SAFE_TILES = new Set([5, 17, 29, 40]);
+
+const OCTAGON8_START_OFFSETS = [0, 7, 14, 21, 28, 35, 42, 49];
+const OCTAGON8_SAFE_TILES = new Set([3, 10, 17, 24, 31, 38, 45, 52]);
+
+const BOT_NAMES = ['Bot Tí', 'Bot Sửu', 'Bot Dần', 'Bot Mão', 'Bot Thìn', 'Bot Tỵ', 'Bot Ngọ', 'Bot Mùi'];
+
+function generateRoomCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = '';
+  for (let i = 0; i < 5; i++) {
+    code += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return code;
+}
+
+function getBoardConfig(settings) {
+  const isClassic4 = settings.maxPlayers <= 4;
+  return {
+    mode: isClassic4 ? 'classic4' : 'octagon8',
+    trackLen: isClassic4 ? 46 : 56,
+    homeSteps: 5,
+    startOffsets: isClassic4 ? CLASSIC4_START_OFFSETS : OCTAGON8_START_OFFSETS,
+    safeTiles: isClassic4 ? CLASSIC4_SAFE_TILES : OCTAGON8_SAFE_TILES,
+  };
+}
+
+function createRoom(code, hostPlayer) {
+  const settings = {
+    maxPlayers: 4,
+    horsesPerPlayer: 4,
+    diceCount: 2,
+    turnSeconds: 20,
+    safeZones: false, // Chuẩn truyền thống VN: không có ô bất tử, có thể bật trong Lobby nếu thích
+    climbRule: 'step', // 'step' (dịch từng bậc) | 'exact' (đổ đúng số bậc)
+  };
+
+  return {
+    code,
+    status: 'lobby', // 'lobby' | 'playing' | 'finished'
+    hostId: hostPlayer.id,
+    settings,
+    players: [
+      {
+        id: hostPlayer.id,
+        name: hostPlayer.name,
+        avatar: hostPlayer.avatar || PLAYER_SLOTS[0].avatar,
+        slot: 0,
+        isBot: false,
+        connected: true,
+        ready: true,
+        coins: 1000,
+        horses: [],
+        finishedCount: 0,
+      },
+    ],
+    turnIndex: 0,
+    turnPhase: 'roll', // 'roll' | 'move'
+    lastDice: [],
+    validMoves: [],
+    bonusStreak: 0,
+    winnerId: null,
+    rankings: [],
+    chat: [],
+    logs: [],
+    turnDeadline: null,
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+  };
+}
+
+function getSlotMeta(room, slotIndex) {
+  const isClassic4 = room.settings.maxPlayers <= 4;
+  const paletteIdx = isClassic4 ? CLASSIC4_SLOT_MAP[slotIndex % 4] : slotIndex % 8;
+  return PLAYER_SLOTS[paletteIdx];
+}
+
+function getNextFreeSlot(room) {
+  const taken = new Set(room.players.map((p) => p.slot));
+  for (let i = 0; i < room.settings.maxPlayers; i++) {
+    if (!taken.has(i)) return i;
+  }
+  return -1;
+}
+
+function addPlayerToRoom(room, { id, name, avatar, isBot = false }) {
+  const existing = room.players.find((p) => p.id === id);
+  if (existing) {
+    existing.connected = true;
+    if (name) existing.name = name;
+    return { ok: true, player: existing, reconnected: true };
+  }
+  if (room.status !== 'lobby') {
+    return { ok: false, error: 'Phòng đang chơi, không thể tham gia mới.' };
+  }
+  if (room.players.length >= room.settings.maxPlayers) {
+    return { ok: false, error: 'Phòng đã đầy!' };
+  }
+  const slot = getNextFreeSlot(room);
+  if (slot === -1) return { ok: false, error: 'Không còn chỗ trống!' };
+
+  const meta = getSlotMeta(room, slot);
+  const player = {
+    id,
+    name: (name || (isBot ? BOT_NAMES[slot] : `Người chơi ${slot + 1}`)).slice(0, 18),
+    avatar: avatar || meta.avatar,
+    slot,
+    isBot,
+    connected: true,
+    ready: isBot ? true : false,
+    coins: 1000,
+    horses: [],
+    finishedCount: 0,
+  };
+  room.players.push(player);
+  return { ok: true, player, reconnected: false };
+}
+
+function updateSettings(room, patch) {
+  if (room.status !== 'lobby') return { ok: false, error: 'Chỉ đổi luật khi ở phòng chờ.' };
+
+  if (patch.maxPlayers !== undefined) {
+    const mp = Number(patch.maxPlayers);
+    if ([4, 6, 8].includes(mp)) {
+      if (room.players.length > mp) {
+        return { ok: false, error: `Đang có ${room.players.length} người, không thể giảm xuống ${mp}.` };
+      }
+      room.settings.maxPlayers = mp;
+      // Sắp lại slot cho gọn trong phạm vi mới
+      room.players.forEach((p, idx) => {
+        p.slot = idx;
+      });
+    }
+  }
+  if (patch.horsesPerPlayer !== undefined) {
+    const hp = Number(patch.horsesPerPlayer);
+    if ([2, 3, 4].includes(hp)) room.settings.horsesPerPlayer = hp;
+  }
+  if (patch.diceCount !== undefined) {
+    const dc = Number(patch.diceCount);
+    if ([1, 2].includes(dc)) room.settings.diceCount = dc;
+  }
+  if (patch.turnSeconds !== undefined) {
+    const ts = Number(patch.turnSeconds);
+    if ([15, 20, 30].includes(ts)) room.settings.turnSeconds = ts;
+  }
+  if (patch.safeZones !== undefined) {
+    room.settings.safeZones = Boolean(patch.safeZones);
+  }
+  if (patch.climbRule !== undefined && ['step', 'exact'].includes(patch.climbRule)) {
+    room.settings.climbRule = patch.climbRule;
+  }
+  return { ok: true };
+}
+
+function startGame(room) {
+  if (room.players.length < 2) {
+    return { ok: false, error: 'Cần ít nhất 2 người chơi (hoặc thêm Bot) để bắt đầu!' };
+  }
+  room.status = 'playing';
+  room.winnerId = null;
+  room.rankings = [];
+  room.turnIndex = 0;
+  room.turnPhase = 'roll';
+  room.lastDice = [];
+  room.validMoves = [];
+  room.bonusStreak = 0;
+
+  // Sắp theo thứ tự slot
+  room.players.sort((a, b) => a.slot - b.slot);
+
+  for (const p of room.players) {
+    p.finishedCount = 0;
+    p.horses = Array.from({ length: room.settings.horsesPerPlayer }, (_, idx) => ({
+      id: idx,
+      progress: -1, // -1: trong chuồng, 0..trackLen-1: đường ngoài, trackLen..trackLen+homeSteps-1: bậc chuồng, trackLen+homeSteps: về đích
+    }));
+  }
+
+  pushLog(room, `🚀 Ván đấu bắt đầu! Bàn ${room.settings.maxPlayers <= 4 ? '4 người cổ điển' : '8 người bát giác'}.`);
+  return { ok: true };
+}
+
+function getGlobalTile(room, player, progress) {
+  const cfg = getBoardConfig(room.settings);
+  if (progress < 0 || progress >= cfg.trackLen) return null;
+  const startOffset = cfg.startOffsets[player.slot];
+  return (startOffset + progress) % cfg.trackLen;
+}
+
+function canExitStable(dice, diceCount) {
+  if (diceCount === 1) {
+    return dice[0] === 1 || dice[0] === 6;
+  }
+  // Chuẩn truyền thống 2 xí ngầu: cặp đôi (nhất-nhất..lục-lục) HOẶC cặp nhất-lục (1-6)
+  const isDouble = dice[0] === dice[1];
+  const isOneSix = (dice[0] === 1 && dice[1] === 6) || (dice[0] === 6 && dice[1] === 1);
+  return isDouble || isOneSix;
+}
+
+function isBonusRoll(dice, diceCount) {
+  if (diceCount === 1) {
+    // Chuẩn truyền thống 1 xí ngầu: đổ ra 1 (nhất) hoặc 6 (lục) đều được thưởng thêm lượt
+    return dice[0] === 1 || dice[0] === 6;
+  }
+  const isDouble = dice[0] === dice[1];
+  const isOneSix = (dice[0] === 1 && dice[1] === 6) || (dice[0] === 6 && dice[1] === 1);
+  return isDouble || isOneSix;
+}
+
+function findAnyHorseAtGlobalTile(room, globalTile) {
+  if (globalTile === null) return null;
+  const cfg = getBoardConfig(room.settings);
+  for (const p of room.players) {
+    for (const h of p.horses) {
+      if (h.progress >= 0 && h.progress < cfg.trackLen) {
+        if (getGlobalTile(room, p, h.progress) === globalTile) {
+          return { player: p, horse: h };
+        }
+      }
+    }
+  }
+  return null;
+}
+
+function hasOwnHorseAtProgress(player, progress) {
+  return player.horses.some((h) => h.progress === progress);
+}
+
+function getStairDisplayNumber(cfg, progress) {
+  // On 4-player board: stairs are labeled 2, 3, 4, 5, 6 (progress = trackLen + 0..4)
+  // On 8-player board: stairs are labeled 1, 2, 3, 4, 5 (progress = trackLen + 0..4)
+  const stepIdx = progress - cfg.trackLen; // 0..homeSteps-1
+  return cfg.mode === 'classic4' ? stepIdx + 2 : stepIdx + 1;
+}
+
+function getMinWinProgress(room) {
+  const cfg = getBoardConfig(room.settings);
+  // Xếp kín từ đỉnh chuồng trở xuống (vd: 4 quân -> bậc 3,4,5,6; 3 quân -> bậc 4,5,6; 2 quân -> bậc 5,6)
+  return cfg.trackLen + cfg.homeSteps - room.settings.horsesPerPlayer;
+}
+
+function countFinishedHorses(room, player) {
+  const minWin = getMinWinProgress(room);
+  return player.horses.filter((h) => h.progress >= minWin).length;
+}
+
+function isPlayerWinner(room, player) {
+  const minWin = getMinWinProgress(room);
+  return player.horses.length > 0 && player.horses.every((h) => h.progress >= minWin);
+}
+
+function isStairPathClear(player, fromProg, toProg) {
+  for (let p = fromProg + 1; p <= toProg; p++) {
+    if (hasOwnHorseAtProgress(player, p)) return false;
+  }
+  return true;
+}
+
+function computeValidMoves(room, player, dice) {
+  const cfg = getBoardConfig(room.settings);
+  const totalSteps = dice.reduce((a, b) => a + b, 0);
+  const doorProgress = cfg.trackLen - 1; // Ô cửa chuồng (số 1)
+  const maxStairProgress = cfg.trackLen + cfg.homeSteps - 1; // Đỉnh chuồng (số 6 ở 4P / số 5 ở 8P)
+  const allowExit = canExitStable(dice, room.settings.diceCount);
+  const climbRule = room.settings.climbRule || 'step';
+  const moves = [];
+
+  for (const horse of player.horses) {
+    // 1. TRONG CHUỒNG (-1): Xuất quân ra Ô Xuất Phát (0)
+    if (horse.progress === -1) {
+      if (allowExit) {
+        const startTile = getGlobalTile(room, player, 0);
+        const occupant = findAnyHorseAtGlobalTile(room, startTile);
+        // Không được chồng lên quân của chính mình ở ô xuất phát
+        if (occupant && occupant.player.id === player.id) continue;
+
+        const kickTarget = findKickableOpponent(room, player.id, startTile);
+        // Nếu ô xuất phát có địch nhưng đang bật ô an toàn (dù mặc định XP không phải ô sao), vẫn kiểm tra
+        if (occupant && !kickTarget) continue;
+
+        moves.push({
+          horseId: horse.id,
+          type: 'exit',
+          fromProgress: -1,
+          toProgress: 0,
+          targetTile: startTile,
+          willKick: Boolean(kickTarget),
+          steps: 1,
+        });
+      }
+      continue;
+    }
+
+    // 2. ĐỨNG NGAY TRƯỚC CỬA CHUỒNG (progress === doorProgress):
+    // Đổ được số nào (1..6), tiến thẳng lên ô có số tương ứng trong chuồng (không được vượt quân mình)
+    if (horse.progress === doorProgress) {
+      // Danh sách giá trị ứng viên từ xí ngầu (ưu tiên tổng, nếu tổng > 6 ở chế độ 2 viên thì xét từng viên)
+      const candidates = [];
+      if (totalSteps >= 1 && totalSteps <= 6) {
+        candidates.push(totalSteps);
+      } else if (dice.length === 2) {
+        const uniq = Array.from(new Set(dice)).sort((a, b) => b - a);
+        candidates.push(...uniq);
+      }
+
+      let chosenTarget = null;
+      for (const val of candidates) {
+        // Bàn 4P: bậc chuồng là 2,3,4,5,6 (1 -> lên bậc 2; 2..6 -> lên đúng bậc 2..6)
+        // Bàn 8P: bậc chuồng là 1,2,3,4,5 (1..5 -> lên đúng bậc 1..5; 6 -> lên đỉnh 5)
+        let targetProg;
+        if (cfg.mode === 'classic4') {
+          const clamped = Math.max(2, Math.min(6, val));
+          targetProg = cfg.trackLen + (clamped - 2);
+        } else {
+          const clamped = Math.max(1, Math.min(cfg.homeSteps, val));
+          targetProg = cfg.trackLen + (clamped - 1);
+        }
+        if (targetProg <= maxStairProgress && isStairPathClear(player, doorProgress, targetProg)) {
+          chosenTarget = targetProg;
+          break;
+        }
+      }
+
+      if (chosenTarget !== null) {
+        moves.push({
+          horseId: horse.id,
+          type: chosenTarget >= getMinWinProgress(room) ? 'finish' : 'home',
+          fromProgress: horse.progress,
+          toProgress: chosenTarget,
+          targetTile: null,
+          willKick: false,
+          steps: chosenTarget - horse.progress,
+        });
+      }
+      continue;
+    }
+
+    // 3. ĐANG TRÊN ĐƯỜNG CHẠY NGOÀI (0 .. doorProgress - 1):
+    // Luật KHÔNG ĐƯỢC VƯỢT bất kỳ quân nào (của mình hay đối thủ) chắn trên đường đi!
+    if (horse.progress >= 0 && horse.progress < doorProgress) {
+      const nextProgress = horse.progress + totalSteps;
+      // Phải dừng đúng ở cửa chuồng trước khi leo chuồng, không được đi vượt qua cửa chuồng
+      if (nextProgress > doorProgress) continue;
+
+      // Kiểm tra TẤT CẢ các ô trung gian từ progress + 1 đến nextProgress - 1
+      let blocked = false;
+      for (let step = horse.progress + 1; step < nextProgress; step++) {
+        const midTile = getGlobalTile(room, player, step);
+        if (findAnyHorseAtGlobalTile(room, midTile)) {
+          blocked = true;
+          break;
+        }
+      }
+      if (blocked) continue;
+
+      // Kiểm tra ô đích: không được đè lên quân của chính mình; nếu có địch trên ô sao an toàn cũng không được đè
+      const targetTile = getGlobalTile(room, player, nextProgress);
+      const occupant = findAnyHorseAtGlobalTile(room, targetTile);
+      if (occupant && occupant.player.id === player.id) continue;
+
+      const kickTarget = findKickableOpponent(room, player.id, targetTile);
+      if (occupant && !kickTarget) continue; // Có đối thủ đứng trên ô sao an toàn -> bị cản!
+
+      moves.push({
+        horseId: horse.id,
+        type: 'move',
+        fromProgress: horse.progress,
+        toProgress: nextProgress,
+        targetTile,
+        willKick: Boolean(kickTarget),
+        steps: totalSteps,
+      });
+      continue;
+    }
+
+    // 4. ĐÃ Ở TRONG CHUỒNG (cfg.trackLen .. maxStairProgress - 1):
+    // Không được nhảy qua quân của chính mình đang đứng trong chuồng!
+    if (horse.progress >= cfg.trackLen && horse.progress < maxStairProgress) {
+      let targetProg = null;
+
+      if (climbRule === 'exact') {
+        // Luật đổ đúng số bậc: đang ở ô 4 phải đổ đúng 5 mới lên ô 5
+        const nextProg = horse.progress + 1;
+        const neededNum = getStairDisplayNumber(cfg, nextProg);
+        const matchesExact = totalSteps === neededNum || (dice.length === 2 && dice.includes(neededNum));
+        if (matchesExact && isStairPathClear(player, horse.progress, nextProg)) {
+          targetProg = nextProg;
+        }
+      } else {
+        // Luật dịch từng bậc (step): đang ở ô 4 đổ 1 lên ô 5, đổ 2 lên ô 6
+        const stepCandidates = [totalSteps];
+        if (dice.length === 2) {
+          stepCandidates.push(...Array.from(new Set(dice)).sort((a, b) => b - a));
+        }
+        for (const s of stepCandidates) {
+          const cand = horse.progress + s;
+          if (cand <= maxStairProgress && isStairPathClear(player, horse.progress, cand)) {
+            targetProg = cand;
+            break;
+          }
+        }
+      }
+
+      if (targetProg !== null) {
+        moves.push({
+          horseId: horse.id,
+          type: targetProg >= getMinWinProgress(room) ? 'finish' : 'home',
+          fromProgress: horse.progress,
+          toProgress: targetProg,
+          targetTile: null,
+          willKick: false,
+          steps: targetProg - horse.progress,
+        });
+      }
+    }
+  }
+
+  return moves;
+}
+
+function findKickableOpponent(room, attackerId, globalTile) {
+  if (globalTile === null) return null;
+  const cfg = getBoardConfig(room.settings);
+  if (room.settings.safeZones && cfg.safeTiles.has(globalTile)) {
+    return null;
+  }
+  const victims = [];
+  for (const p of room.players) {
+    if (p.id === attackerId) continue;
+    for (const h of p.horses) {
+      if (h.progress >= 0 && h.progress < cfg.trackLen) {
+        const tile = getGlobalTile(room, p, h.progress);
+        if (tile === globalTile) {
+          victims.push({ player: p, horse: h });
+        }
+      }
+    }
+  }
+  return victims.length > 0 ? victims : null;
+}
+
+function rollDiceForCurrentPlayer(room, playerId) {
+  if (room.status !== 'playing') return { ok: false, error: 'Ván đấu chưa bắt đầu.' };
+  const current = room.players[room.turnIndex];
+  if (!current || current.id !== playerId) return { ok: false, error: 'Chưa tới lượt của bạn.' };
+  if (room.turnPhase !== 'roll') return { ok: false, error: 'Bạn đã tung xí ngầu rồi, hãy chọn quân đi.' };
+
+  const dice = Array.from({ length: room.settings.diceCount }, () => Math.floor(Math.random() * 6) + 1);
+  room.lastDice = dice;
+  const moves = computeValidMoves(room, current, dice);
+  room.validMoves = moves;
+
+  const total = dice.reduce((a, b) => a + b, 0);
+  const diceStr = dice.length === 2 ? `${dice[0]} + ${dice[1]} = ${total}` : `${dice[0]}`;
+  pushLog(room, `🎲 <strong>${escapeHtml(current.name)}</strong> tung được <strong>${diceStr}</strong>.`);
+
+  if (moves.length === 0) {
+    pushLog(room, `😅 ${escapeHtml(current.name)} không có nước đi hợp lệ, chuyển lượt.`);
+    advanceTurn(room, false);
+    return { ok: true, dice, moves: [], autoPassed: true };
+  }
+
+  room.turnPhase = 'move';
+  return { ok: true, dice, moves, autoPassed: false };
+}
+
+function executeMove(room, playerId, horseId) {
+  if (room.status !== 'playing') return { ok: false, error: 'Ván đấu chưa bắt đầu.' };
+  const current = room.players[room.turnIndex];
+  if (!current || current.id !== playerId) return { ok: false, error: 'Chưa tới lượt của bạn.' };
+  if (room.turnPhase !== 'move') return { ok: false, error: 'Hãy tung xí ngầu trước.' };
+
+  const move = room.validMoves.find((m) => m.horseId === horseId);
+  if (!move) return { ok: false, error: 'Nước đi không hợp lệ.' };
+
+  const horse = current.horses.find((h) => h.id === horseId);
+  const cfg = getBoardConfig(room.settings);
+  const goalProgress = cfg.trackLen + cfg.homeSteps;
+
+  const fromProgress = horse.progress;
+  horse.progress = move.toProgress;
+
+  // Xử lý đá quân đối thủ
+  const kicked = [];
+  if (move.targetTile !== null) {
+    const victims = findKickableOpponent(room, current.id, move.targetTile);
+    if (victims) {
+      for (const v of victims) {
+        v.horse.progress = -1;
+        kicked.push({
+          victimId: v.player.id,
+          victimName: v.player.name,
+          victimSlot: v.player.slot,
+          horseId: v.horse.id,
+        });
+        current.coins = (current.coins || 1000) + 200;
+        pushLog(room, `💥 <strong>${escapeHtml(current.name)}</strong> đá bay quân của <strong>${escapeHtml(v.player.name)}</strong> về chuồng (+200🪙)!`);
+      }
+    }
+  }
+
+  // Kiểm tra lên chuồng & chiến thắng (xếp kín các bậc cao nhất của chuồng)
+  let finishedHorse = false;
+  const prevFinished = current.finishedCount || 0;
+  current.finishedCount = countFinishedHorses(room, current);
+
+  if (move.toProgress >= cfg.trackLen) {
+    const stairNum = getStairDisplayNumber(cfg, move.toProgress);
+    if (current.finishedCount > prevFinished) {
+      finishedHorse = true;
+      current.coins = (current.coins || 1000) + 150;
+      pushLog(room, `🏁 <strong>${escapeHtml(current.name)}</strong> đưa quân lên bậc <strong>${stairNum}</strong> (${current.finishedCount}/${room.settings.horsesPerPlayer})!`);
+    } else {
+      pushLog(room, `🪜 <strong>${escapeHtml(current.name)}</strong> leo lên bậc chuồng <strong>${stairNum}</strong>!`);
+    }
+
+    if (isPlayerWinner(room, current)) {
+      if (!room.rankings.includes(current.id)) {
+        room.rankings.push(current.id);
+      }
+      room.winnerId = current.id;
+      room.status = 'finished';
+      room.validMoves = [];
+      pushLog(room, `🏆 <strong>${escapeHtml(current.name)}</strong> GIÀNH CHIẾN THẮNG CHUNG CUỘC!`);
+      return {
+        ok: true,
+        moveResult: {
+          playerId: current.id,
+          slot: current.slot,
+          horseId,
+          fromProgress,
+          toProgress: move.toProgress,
+          kicked,
+          finishedHorse: true,
+          gameOver: true,
+          winner: { id: current.id, name: current.name, slot: current.slot, avatar: current.avatar },
+        },
+      };
+    }
+  } else if (move.type === 'exit') {
+    current.coins = (current.coins || 1000) + 50;
+    pushLog(room, `🐎 <strong>${escapeHtml(current.name)}</strong> xuất quân ra bàn (+50🪙)!`);
+  }
+
+  // Xác định có được thưởng lượt hay không (tối đa 2 lần liên tiếp)
+  const grantBonus = isBonusRoll(room.lastDice, room.settings.diceCount) && room.bonusStreak < 2;
+  if (grantBonus) {
+    pushLog(room, `✨ <strong>${escapeHtml(current.name)}</strong> được thưởng thêm 1 lượt!`);
+  }
+  advanceTurn(room, grantBonus);
+
+  return {
+    ok: true,
+    moveResult: {
+      playerId: current.id,
+      slot: current.slot,
+      horseId,
+      fromProgress,
+      toProgress: move.toProgress,
+      kicked,
+      finishedHorse,
+      bonusTurn: grantBonus,
+      gameOver: false,
+    },
+  };
+}
+
+function advanceTurn(room, grantBonus) {
+  room.validMoves = [];
+  room.turnPhase = 'roll';
+  if (grantBonus) {
+    room.bonusStreak += 1;
+  } else {
+    room.bonusStreak = 0;
+    room.turnIndex = (room.turnIndex + 1) % room.players.length;
+  }
+}
+
+function chooseBotMove(room) {
+  if (!room.validMoves || room.validMoves.length === 0) return null;
+  const cfg = getBoardConfig(room.settings);
+  let best = room.validMoves[0];
+  let bestScore = -Infinity;
+
+  for (const m of room.validMoves) {
+    let score = 0;
+    if (m.willKick) score += 100;
+    if (m.type === 'finish') score += 85;
+    if (m.type === 'home') score += 50;
+    if (m.type === 'exit') score += 45;
+    if (room.settings.safeZones && m.targetTile !== null && cfg.safeTiles.has(m.targetTile)) {
+      score += 25;
+    }
+    score += Math.max(0, m.toProgress) * 0.5 + Math.random() * 5;
+    if (score > bestScore) {
+      bestScore = score;
+      best = m;
+    }
+  }
+  return best.horseId;
+}
+
+function pushLog(room, html) {
+  room.logs.unshift({ id: Date.now() + Math.random(), html, time: Date.now() });
+  if (room.logs.length > 30) room.logs.length = 30;
+}
+
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, (m) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  }[m]));
+}
+
+function serializeRoom(room) {
+  const cfg = getBoardConfig(room.settings);
+  return {
+    code: room.code,
+    status: room.status,
+    hostId: room.hostId,
+    settings: room.settings,
+    boardConfig: {
+      mode: cfg.mode,
+      trackLen: cfg.trackLen,
+      homeSteps: cfg.homeSteps,
+      startOffsets: cfg.startOffsets,
+      safeTiles: Array.from(cfg.safeTiles),
+    },
+    players: room.players.map((p) => ({
+      ...p,
+      meta: getSlotMeta(room, p.slot),
+    })),
+    turnIndex: room.turnIndex,
+    currentTurnPlayerId: room.players[room.turnIndex]?.id || null,
+    turnPhase: room.turnPhase,
+    lastDice: room.lastDice,
+    validMoves: room.validMoves,
+    winnerId: room.winnerId,
+    turnDeadline: room.turnDeadline,
+    chat: room.chat.slice(-50),
+    logs: room.logs.slice(0, 15),
+  };
+}
+
+module.exports = {
+  PLAYER_SLOTS,
+  generateRoomCode,
+  getBoardConfig,
+  createRoom,
+  addPlayerToRoom,
+  updateSettings,
+  startGame,
+  computeValidMoves,
+  rollDiceForCurrentPlayer,
+  executeMove,
+  chooseBotMove,
+  serializeRoom,
+  escapeHtml,
+};
