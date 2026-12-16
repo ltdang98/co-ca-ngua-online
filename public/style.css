@@ -605,7 +605,7 @@ body::before {
 
 /* Exact 3D Perspective Tilted 4-Player Board Artwork (1024 x 697 — strict 1:1 lock with zero letterboxing!) */
 .board-frame.mode-3d-4p {
-  width: min(96dvh, calc(100vw - 268px));
+  width: min(98dvh, calc(100vw - 260px));
   max-width: none;
   height: auto;
   aspect-ratio: 1 / 1;
@@ -628,8 +628,13 @@ body::before {
     inset 0 0 0 3px #F5C451,
     0 0 0 3px #F5C451,
     0 0 0 6px #4A2511,
-    0 18px 34px rgba(34, 12, 6, 0.58);
+    0 12px 0 #7E1318,
+    0 15px 0 #4A2511,
+    0 28px 42px rgba(24, 8, 4, 0.62);
   background: #FFF6E3;
+  transform: perspective(1150px) rotateX(19deg);
+  transform-origin: center 54%;
+  transform-style: preserve-3d;
 }
 
 .tet-parchment-clip {
@@ -670,6 +675,7 @@ body::before {
   position: absolute;
   inset: 2.2%;
   z-index: 10;
+  transform-style: preserve-3d;
 }
 
 .tet-board-grid {
@@ -726,22 +732,24 @@ body::before {
   inset: 0;
   z-index: 15;
   pointer-events: none;
+  transform-style: preserve-3d;
 }
 
 .piece-token-3d {
   position: absolute;
-  transform: translate(-50%, -62%);
+  transform: translate(-50%, -68%) rotateX(-19deg);
+  transform-origin: center 80%;
   transition: left 0.15s ease-in-out, top 0.15s ease-in-out, transform 0.14s ease;
   pointer-events: auto;
   cursor: default;
   display: flex;
   align-items: center;
   justify-content: center;
-  filter: drop-shadow(0 4px 3px rgba(45, 22, 8, 0.52));
+  filter: drop-shadow(0 5px 4px rgba(45, 18, 6, 0.55));
 }
 
 .piece-token-3d.hopping {
-  transform: translate(-50%, -88%) scale(1.18) !important;
+  transform: translate(-50%, -94%) rotateX(-19deg) scale(1.18) !important;
   z-index: 65 !important;
 }
 
@@ -946,8 +954,8 @@ body::before {
 }
 
 @keyframes chibiBounce3D {
-  0%, 100% { transform: translate(-50%, -62%) scale(1.06); }
-  50% { transform: translate(-50%, -80%) scale(1.15); }
+  0%, 100% { transform: translate(-50%, -68%) rotateX(-19deg) scale(1.06); }
+  50% { transform: translate(-50%, -86%) rotateX(-19deg) scale(1.15); }
 }
 
 @keyframes pulseRing3D {
@@ -1486,7 +1494,7 @@ body::before {
     transform: perspective(900px) rotateX(15deg);
   }
   .board-frame.mode-3d-4p {
-    width: min(96dvh, calc(100vw - 262px));
+    width: min(98dvh, calc(100vw - 256px));
     height: auto;
     aspect-ratio: 1 / 1;
     padding: 0;
@@ -1501,7 +1509,16 @@ body::before {
       inset 0 0 0 2px #F5C451,
       0 0 0 2px #F5C451,
       0 0 0 4px #4A2511,
-      0 10px 20px rgba(34, 12, 6, 0.5);
+      0 7px 0 #7E1318,
+      0 9px 0 #4A2511,
+      0 14px 24px rgba(24, 8, 4, 0.55);
+    transform: perspective(900px) rotateX(14deg);
+  }
+  .piece-token-3d {
+    transform: translate(-50%, -66%) rotateX(-14deg);
+  }
+  .piece-token-3d.hopping {
+    transform: translate(-50%, -90%) rotateX(-14deg) scale(1.18) !important;
   }
   .board-stage {
     border-width: 2px;
