@@ -634,7 +634,6 @@ body::before {
   background: #FFF6E3;
   transform: perspective(1150px) rotateX(19deg);
   transform-origin: center 54%;
-  transform-style: preserve-3d;
 }
 
 .tet-parchment-clip {
@@ -675,7 +674,6 @@ body::before {
   position: absolute;
   inset: 2.2%;
   z-index: 10;
-  transform-style: preserve-3d;
 }
 
 .tet-board-grid {
@@ -730,15 +728,14 @@ body::before {
 .pieces-layer-3d {
   position: absolute;
   inset: 0;
-  z-index: 15;
+  z-index: 20;
   pointer-events: none;
-  transform-style: preserve-3d;
 }
 
 .piece-token-3d {
   position: absolute;
-  transform: translate(-50%, -62%) translateZ(4px) rotateX(-19deg);
-  transform-origin: center 100%;
+  transform: translate(-50%, -62%) scaleY(1.08);
+  transform-origin: center 85%;
   transition: left 0.15s ease-in-out, top 0.15s ease-in-out, transform 0.14s ease;
   pointer-events: auto;
   cursor: default;
@@ -749,7 +746,7 @@ body::before {
 }
 
 .piece-token-3d.hopping {
-  transform: translate(-50%, -88%) translateZ(16px) rotateX(-19deg) scale(1.18) !important;
+  transform: translate(-50%, -88%) scale(1.18, 1.26) !important;
   z-index: 65 !important;
 }
 
@@ -954,8 +951,8 @@ body::before {
 }
 
 @keyframes chibiBounce3D {
-  0%, 100% { transform: translate(-50%, -62%) translateZ(4px) rotateX(-19deg) scale(1.06); }
-  50% { transform: translate(-50%, -80%) translateZ(12px) rotateX(-19deg) scale(1.15); }
+  0%, 100% { transform: translate(-50%, -62%) scale(1.06, 1.14); }
+  50% { transform: translate(-50%, -82%) scale(1.14, 1.24); }
 }
 
 @keyframes pulseRing3D {
@@ -1515,10 +1512,10 @@ body::before {
     transform: perspective(900px) rotateX(14deg);
   }
   .piece-token-3d {
-    transform: translate(-50%, -62%) translateZ(4px) rotateX(-14deg);
+    transform: translate(-50%, -62%) scaleY(1.05);
   }
   .piece-token-3d.hopping {
-    transform: translate(-50%, -86%) translateZ(14px) rotateX(-14deg) scale(1.18) !important;
+    transform: translate(-50%, -86%) scale(1.18, 1.24) !important;
   }
   .board-stage {
     border-width: 2px;
