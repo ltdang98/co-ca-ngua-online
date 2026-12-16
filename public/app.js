@@ -278,6 +278,19 @@
     window.SFX.popup();
   }
 
+  function renderSkinAnimThumbHTML(skinId, color, sizeClass = 'skin-mini-anim') {
+    const sheet = Art.getGreekAnimSheet({ meta: { tetColor: color } }, skinId, 'idle');
+    if (sheet) {
+      return `
+        <div class="horse-sprite-clip ${sizeClass}">
+          <img class="horse-sprite-sheet" src="${sheet.src}" alt="${Art.getSkinMeta(skinId).name}"
+            style="width:${sheet.frames * 100}%;animation:sheetPlay ${sheet.duration}s steps(${sheet.frames}, end) infinite;" />
+        </div>
+      `;
+    }
+    return `<img src="${Art.getSkinPreviewSrc(skinId, color)}" alt="${Art.getSkinMeta(skinId).name}" />`;
+  }
+
   function renderSkinMiniStrips() {
     const color = getMyPreviewColor();
     const count = currentRoom?.settings?.horsesPerPlayer || 4;
@@ -291,7 +304,7 @@
         const meta = Art.getSkinMeta(skinId);
         return `
           <button type="button" class="skin-mini-chip" data-horse-idx="${idx}" title="Đổi skin Ngựa #${idx + 1}">
-            <img src="${Art.getSkinPreviewSrc(skinId, color)}" alt="${meta.name}" />
+            ${renderSkinAnimThumbHTML(skinId, color, 'skin-mini-anim')}
             <span>#${idx + 1} ${meta.name}</span>
           </button>
         `;
@@ -314,7 +327,7 @@
       return `
         <button type="button" class="skin-horse-tab ${idx === activeSkinHorseIdx ? 'active' : ''}" data-tab-idx="${idx}">
           <span class="skin-horse-tab-num">Ngựa #${idx + 1}</span>
-          <img src="${Art.getSkinPreviewSrc(skinId, color)}" alt="${meta.name}" />
+          ${renderSkinAnimThumbHTML(skinId, color, 'skin-tab-anim')}
           <span class="skin-horse-tab-name">${meta.name}</span>
         </button>
       `;

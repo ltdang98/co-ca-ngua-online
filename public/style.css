@@ -1932,11 +1932,14 @@ body::before {
   border-color: #B81D24;
 }
 
-.skin-mini-chip img {
-  width: 38px;
-  height: 38px;
-  object-fit: contain;
+.skin-mini-chip > img,
+.skin-mini-anim {
+  width: 44px;
+  height: 44px;
   display: block;
+}
+.skin-mini-chip > img {
+  object-fit: contain;
 }
 
 .skin-mini-chip span {
@@ -1984,9 +1987,13 @@ body::before {
   transform: translateY(-2px);
 }
 
-.skin-horse-tab img {
-  width: 48px;
-  height: 48px;
+.skin-horse-tab > img,
+.skin-tab-anim {
+  width: 54px;
+  height: 54px;
+  display: block;
+}
+.skin-horse-tab > img {
   object-fit: contain;
 }
 
