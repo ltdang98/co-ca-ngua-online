@@ -633,7 +633,7 @@ body::before {
     0 14px 0 #4A2511,
     0 24px 38px rgba(24, 8, 4, 0.58);
   background: #FFF6E3;
-  transform: perspective(950px) rotateX(24deg) translateY(-6.5%);
+  transform: perspective(1550px) rotateX(18deg) translateY(-4.5%);
   transform-origin: center center;
 }
 
@@ -1511,7 +1511,7 @@ body::before {
       0 7px 0 #7E1318,
       0 9px 0 #4A2511,
       0 14px 24px rgba(24, 8, 4, 0.55);
-    transform: perspective(950px) rotateX(19deg) translateY(-4.5%);
+    transform: perspective(1350px) rotateX(15deg) translateY(-3%);
   }
   .piece-token-3d {
     transform: translate(-50%, -72%) scaleY(1.05);
