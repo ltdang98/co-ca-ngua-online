@@ -19,6 +19,18 @@ const OCTAGON8_SAFE_TILES = new Set([3, 10, 17, 24, 31, 38, 45, 52]);
 
 const BOT_NAMES = ['Bot Tí', 'Bot Sửu', 'Bot Dần', 'Bot Mão', 'Bot Thìn', 'Bot Tỵ', 'Bot Ngọ', 'Bot Mùi'];
 
+const VALID_HORSE_SKINS = [
+  'default', 'zeus', 'poseidon', 'hades', 'ares', 'athena', 'apollo', 'pegasus', 'troy',
+];
+
+function sanitizeHorseSkins(skins) {
+  const arr = Array.isArray(skins) ? skins : [];
+  return [0, 1, 2, 3].map((i) => {
+    const val = typeof arr[i] === 'string' ? arr[i].trim().toLowerCase() : 'default';
+    return VALID_HORSE_SKINS.includes(val) ? val : 'default';
+  });
+}
+
 function generateRoomCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let code = '';
@@ -59,6 +71,7 @@ function createRoom(code, hostPlayer) {
         id: hostPlayer.id,
         name: hostPlayer.name,
         avatar: hostPlayer.avatar || PLAYER_SLOTS[0].avatar,
+        horseSkins: sanitizeHorseSkins(hostPlayer.horseSkins),
         slot: 0,
         isBot: false,
         connected: true,
@@ -97,11 +110,14 @@ function getNextFreeSlot(room) {
   return -1;
 }
 
-function addPlayerToRoom(room, { id, name, avatar, isBot = false }) {
+function addPlayerToRoom(room, { id, name, avatar, horseSkins, isBot = false }) {
   const existing = room.players.find((p) => p.id === id);
   if (existing) {
     existing.connected = true;
     if (name) existing.name = name;
+    if (room.status === 'lobby' && horseSkins) {
+      existing.horseSkins = sanitizeHorseSkins(horseSkins);
+    }
     return { ok: true, player: existing, reconnected: true };
   }
   if (room.status !== 'lobby') {
@@ -118,6 +134,7 @@ function addPlayerToRoom(room, { id, name, avatar, isBot = false }) {
     id,
     name: (name || (isBot ? BOT_NAMES[slot] : `Người chơi ${slot + 1}`)).slice(0, 18),
     avatar: avatar || meta.avatar,
+    horseSkins: sanitizeHorseSkins(horseSkins),
     slot,
     isBot,
     connected: true,
@@ -128,6 +145,16 @@ function addPlayerToRoom(room, { id, name, avatar, isBot = false }) {
   };
   room.players.push(player);
   return { ok: true, player, reconnected: false };
+}
+
+function updatePlayerSkins(room, playerId, horseSkins) {
+  if (room.status !== 'lobby') {
+    return { ok: false, error: 'Đang trong ván đấu, không thể đổi skin ngựa!' };
+  }
+  const player = room.players.find((p) => p.id === playerId);
+  if (!player) return { ok: false, error: 'Không tìm thấy người chơi trong phòng.' };
+  player.horseSkins = sanitizeHorseSkins(horseSkins);
+  return { ok: true, horseSkins: player.horseSkins };
 }
 
 function updateSettings(room, patch) {
@@ -185,8 +212,11 @@ function startGame(room) {
 
   for (const p of room.players) {
     p.finishedCount = 0;
+    const skins = sanitizeHorseSkins(p.horseSkins);
+    p.horseSkins = skins;
     p.horses = Array.from({ length: room.settings.horsesPerPlayer }, (_, idx) => ({
       id: idx,
+      skin: skins[idx] || 'default',
       progress: -1, // -1: trong chuồng, 0..trackLen-1: đường ngoài, trackLen..trackLen+homeSteps-1: bậc chuồng, trackLen+homeSteps: về đích
     }));
   }
@@ -672,10 +702,13 @@ function serializeRoom(room) {
 
 module.exports = {
   PLAYER_SLOTS,
+  VALID_HORSE_SKINS,
+  sanitizeHorseSkins,
   generateRoomCode,
   getBoardConfig,
   createRoom,
   addPlayerToRoom,
+  updatePlayerSkins,
   updateSettings,
   startGame,
   computeValidMoves,

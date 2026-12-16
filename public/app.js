@@ -61,6 +61,18 @@
   let selectedAvatar = localStorage.getItem('ccn_tet_avatar_v1');
   if (!avatarKeys.includes(selectedAvatar)) selectedAvatar = avatarKeys[0];
 
+  const validSkinIds = Art.HORSE_SKINS.map((s) => s.id);
+  let selectedHorseSkins = ['default', 'default', 'default', 'default'];
+  try {
+    const savedSkins = JSON.parse(localStorage.getItem('ccn_horse_skins_v1') || 'null');
+    if (Array.isArray(savedSkins)) {
+      selectedHorseSkins = [0, 1, 2, 3].map((i) => (validSkinIds.includes(savedSkins[i]) ? savedSkins[i] : 'default'));
+    }
+  } catch {
+    selectedHorseSkins = ['default', 'default', 'default', 'default'];
+  }
+  let activeSkinHorseIdx = 0;
+
   let currentRoom = null; // Latest authoritative state from server
   let displayRoom = null; // Visual state currently shown on the board (held steady during animations!)
   let toastTimer = null;
@@ -228,11 +240,147 @@
   }
   renderAvatarPicker();
 
+  // ==================== PER-HORSE SKIN PICKER (HOME & LOBBY ONLY — LOCKED IN-GAME) ====================
+  const skinModal = document.getElementById('skin-modal');
+
+  function getMyPreviewColor() {
+    if (currentRoom) {
+      const me = currentRoom.players.find((p) => p.id === playerId);
+      if (me?.meta?.tetColor) return me.meta.tetColor;
+    }
+    return 'red';
+  }
+
+  function saveAndSyncSkins() {
+    localStorage.setItem('ccn_horse_skins_v1', JSON.stringify(selectedHorseSkins));
+    renderSkinMiniStrips();
+    renderSkinModal();
+    if (currentRoom && currentRoom.status === 'lobby') {
+      socket.emit('room:updateSkins', {
+        roomCode: currentRoom.code,
+        playerId,
+        horseSkins: selectedHorseSkins,
+      }, (res) => {
+        if (res && !res.ok && res.error) showToast(res.error);
+      });
+    }
+  }
+
+  function openSkinModal(horseIdx = 0) {
+    if (currentRoom && currentRoom.status !== 'lobby') {
+      showToast('🔒 Đang trong ván đấu, không thể đổi skin ngựa!');
+      return;
+    }
+    activeSkinHorseIdx = Math.max(0, Math.min(3, horseIdx));
+    renderSkinModal();
+    skinModal.classList.remove('hidden');
+    window.SFX.popup();
+  }
+
+  function renderSkinMiniStrips() {
+    const color = getMyPreviewColor();
+    const count = currentRoom?.settings?.horsesPerPlayer || 4;
+    ['home-skin-strip', 'lobby-skin-strip'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const limit = id === 'lobby-skin-strip' ? count : 4;
+      el.style.gridTemplateColumns = `repeat(${limit}, 1fr)`;
+      el.innerHTML = Array.from({ length: limit }, (_, idx) => {
+        const skinId = selectedHorseSkins[idx] || 'default';
+        const meta = Art.getSkinMeta(skinId);
+        return `
+          <button type="button" class="skin-mini-chip" data-horse-idx="${idx}" title="Đổi skin Ngựa #${idx + 1}">
+            <img src="${Art.getSkinPreviewSrc(skinId, color)}" alt="${meta.name}" />
+            <span>#${idx + 1} ${meta.name}</span>
+          </button>
+        `;
+      }).join('');
+      el.querySelectorAll('.skin-mini-chip').forEach((btn) => {
+        btn.addEventListener('click', () => openSkinModal(Number(btn.dataset.horseIdx)));
+      });
+    });
+  }
+
+  function renderSkinModal() {
+    const color = getMyPreviewColor();
+    const tabsEl = document.getElementById('skin-horse-tabs');
+    const gridEl = document.getElementById('skin-cards-grid');
+    if (!tabsEl || !gridEl) return;
+
+    tabsEl.innerHTML = [0, 1, 2, 3].map((idx) => {
+      const skinId = selectedHorseSkins[idx] || 'default';
+      const meta = Art.getSkinMeta(skinId);
+      return `
+        <button type="button" class="skin-horse-tab ${idx === activeSkinHorseIdx ? 'active' : ''}" data-tab-idx="${idx}">
+          <span class="skin-horse-tab-num">Ngựa #${idx + 1}</span>
+          <img src="${Art.getSkinPreviewSrc(skinId, color)}" alt="${meta.name}" />
+          <span class="skin-horse-tab-name">${meta.name}</span>
+        </button>
+      `;
+    }).join('');
+
+    tabsEl.querySelectorAll('.skin-horse-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeSkinHorseIdx = Number(btn.dataset.tabIdx);
+        renderSkinModal();
+      });
+    });
+
+    const currentSkin = selectedHorseSkins[activeSkinHorseIdx] || 'default';
+    gridEl.innerHTML = Art.HORSE_SKINS.map((s) => {
+      const isSelected = s.id === currentSkin;
+      const artHTML = s.card
+        ? `<img class="skin-card-art" src="${s.card}" alt="${s.name}" />`
+        : `<div class="skin-card-default-wrap">
+             <img src="${Art.getSkinPreviewSrc('default', color)}" alt="Tết Cổ Truyền" />
+             <span style="font-size:10px;font-weight:900;color:#B81D24;">TẾT CỔ TRUYỀN</span>
+           </div>`;
+      return `
+        <button type="button" class="skin-card-btn ${isSelected ? 'selected' : ''}" data-skin-id="${s.id}">
+          ${artHTML}
+          <span class="skin-card-title">${s.name}</span>
+          <span class="skin-card-sub">${s.title}</span>
+        </button>
+      `;
+    }).join('');
+
+    gridEl.querySelectorAll('.skin-card-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectedHorseSkins[activeSkinHorseIdx] = btn.dataset.skinId;
+        saveAndSyncSkins();
+      });
+    });
+  }
+
+  document.getElementById('btn-open-skins-home')?.addEventListener('click', () => openSkinModal(0));
+  document.getElementById('btn-open-skins-lobby')?.addEventListener('click', () => openSkinModal(0));
+  document.getElementById('btn-close-skins')?.addEventListener('click', () => skinModal.classList.add('hidden'));
+  document.getElementById('btn-save-skins')?.addEventListener('click', () => {
+    skinModal.classList.add('hidden');
+    showToast('✅ Đã lưu đội hình skin chiến mã!');
+  });
+  skinModal?.addEventListener('click', (e) => {
+    if (e.target === skinModal) skinModal.classList.add('hidden');
+  });
+  document.getElementById('btn-skin-apply-all')?.addEventListener('click', () => {
+    const pick = selectedHorseSkins[activeSkinHorseIdx] || 'default';
+    selectedHorseSkins = [pick, pick, pick, pick];
+    saveAndSyncSkins();
+    showToast(`✨ Đã áp dụng skin ${Art.getSkinMeta(pick).name} cho cả 4 ngựa!`);
+  });
+  document.getElementById('btn-skin-random')?.addEventListener('click', () => {
+    const greekOnly = validSkinIds.filter((id) => id !== 'default');
+    selectedHorseSkins = [0, 1, 2, 3].map(() => greekOnly[Math.floor(Math.random() * greekOnly.length)]);
+    saveAndSyncSkins();
+  });
+
+  renderSkinMiniStrips();
+
   // ==================== ROOM ACTIONS ====================
   function getPlayerProfile() {
     const name = inputName.value.trim() || 'Người chơi';
     localStorage.setItem('ccn_name', name);
-    return { playerId, name, avatar: selectedAvatar };
+    return { playerId, name, avatar: selectedAvatar, horseSkins: selectedHorseSkins };
   }
 
   document.getElementById('btn-create-room').addEventListener('click', () => {
@@ -402,6 +550,7 @@
     });
 
     renderChatFeed('lobby-chat-feed', room);
+    renderSkinMiniStrips();
   }
 
   // ==================== BOARD GEOMETRY ====================
@@ -675,9 +824,10 @@
         spriteState = midHop ? `move_${frameIdx + 1}` : 'move_3';
       }
 
+      const horseSkin = horse.skin || player.horseSkins?.[horse.id] || 'default';
       token.innerHTML = `
         ${isSelectable ? '<img class="piece-highlight-mai" src="/assets/tet/board/vfx_highlight_mai.png" alt="" />' : ''}
-        <img class="piece-horse-img" src="${Art.getHorseImgSrc(player, spriteState)}" alt="Ngựa" />
+        <img class="piece-horse-img" src="${Art.getHorseImgSrc(player, spriteState, horseSkin)}" alt="Ngựa" />
       `;
       layer.appendChild(token);
     }
@@ -968,9 +1118,10 @@
         }, g);
       }
 
-      // Render large crisp PNG Chibi Horse sprite
+      // Render large crisp PNG Horse sprite (with per-horse Greek/Tết skin)
+      const octSkin = horse.skin || player.horseSkins?.[horse.id] || 'default';
       svgEl('image', {
-        href: Art.getHorseImgSrc(player),
+        href: Art.getHorseImgSrc(player, midHop ? 'hopping' : 'idle', octSkin),
         x: -size / 2,
         y: -size * 0.64,
         width: size,
@@ -1325,8 +1476,10 @@
     const victimPlayer = firstVictim
       ? (displayRoom || currentRoom)?.players?.find((p) => p.id === firstVictim.victimId)
       : null;
+    const victimHorse = victimPlayer?.horses?.find((h) => h.id === firstVictim?.horseId);
+    const victimSkin = victimHorse?.skin || victimPlayer?.horseSkins?.[firstVictim?.horseId] || 'default';
     const kickedImgSrc = victimPlayer
-      ? Art.getHorseImgSrc(victimPlayer, 'kicked')
+      ? Art.getHorseImgSrc(victimPlayer, 'kicked', victimSkin)
       : '/assets/tet/pieces/horse_red_kicked.png';
     const victimLabel = victimPlayer ? `${escapeHtml(victimPlayer.name)} bị đá bay về chuồng!` : 'ĐÁ BAY VỀ CHUỒNG!';
 
@@ -1362,6 +1515,8 @@
       return;
     }
 
+    // Đảm bảo khóa & đóng tủ skin ngay khi ván đấu bắt đầu!
+    skinModal?.classList.add('hidden');
     switchScreen('game');
     if (!displayRoom || !isAnimBusy) {
       displayRoom = cloneRoom(room);

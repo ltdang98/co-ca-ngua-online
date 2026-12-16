@@ -39,7 +39,15 @@
         <label style="display:block;font-size:12px;font-weight:800;color:var(--muted);margin-top:12px;">Chọn nhân vật Tết & Chibi (12 mẫu)</label>
         <div id="avatar-picker" class="avatar-picker"></div>
 
-        <div style="margin-top:16px;">
+        <div class="skin-launcher-box" style="margin-top:12px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+            <span style="font-size:12px;font-weight:900;color:#4A2511;">⚡ Skin 4 Chiến Mã (chọn riêng từng con)</span>
+            <button type="button" id="btn-open-skins-home" class="wood-btn wood-btn-sm">🎨 Đổi Skin</button>
+          </div>
+          <div id="home-skin-strip" class="skin-mini-strip"></div>
+        </div>
+
+        <div style="margin-top:14px;">
           <button id="btn-create-room" class="gold-roll-btn" style="width:100%;">
             🏮 TẠO PHÒNG MỚI (2–8 NGƯỜI)
           </button>
@@ -84,6 +92,15 @@
         </div>
 
         <div id="lobby-slots" class="slots-grid"></div>
+
+        <!-- Lobby Per-Horse Skin Bar (ONLY editable in Lobby, locked once game starts!) -->
+        <div class="skin-launcher-box" style="margin-bottom:12px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+            <span style="font-size:12px;font-weight:900;color:#4A2511;">⚡ Skin chiến mã của bạn <span style="font-weight:700;color:var(--muted);">(vào trận sẽ khóa)</span></span>
+            <button type="button" id="btn-open-skins-lobby" class="wood-btn wood-btn-sm">🎨 Chọn Skin</button>
+          </div>
+          <div id="lobby-skin-strip" class="skin-mini-strip"></div>
+        </div>
 
         <div id="host-lobby-actions" style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;margin-bottom:14px;">
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -293,6 +310,32 @@
         <div id="game-log-feed" class="log-feed"></div>
       </div>
     </main>
+  </div>
+
+  <!-- Horse Skin Picker Modal (only available on Home & Lobby, locked in-game) -->
+  <div id="skin-modal" class="modal-backdrop hidden">
+    <div class="modal-box skin-modal-box">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
+        <h2 class="panel-title" style="margin:0;font-size:19px;">⚡ Tủ Skin Chiến Mã (Thần Thoại Hy Lạp)</h2>
+        <button type="button" id="btn-close-skins" class="popover-close">×</button>
+      </div>
+      <p style="font-size:12px;font-weight:700;color:var(--muted);text-align:left;margin-bottom:10px;">
+        Bấm chọn <strong>từng con ngựa (#1–#4)</strong> bên dưới rồi chọn skin yêu thích. Skin sẽ tự khóa khi ván đấu bắt đầu!
+      </p>
+
+      <div id="skin-horse-tabs" class="skin-horse-tabs"></div>
+
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin:8px 0 10px;flex-wrap:wrap;">
+        <button type="button" id="btn-skin-apply-all" class="wood-btn wood-btn-sm">✨ Áp dụng skin này cho cả 4 ngựa</button>
+        <button type="button" id="btn-skin-random" class="wood-btn wood-btn-sm">🎲 Ngẫu nhiên</button>
+      </div>
+
+      <div id="skin-cards-grid" class="skin-cards-grid"></div>
+
+      <button type="button" id="btn-save-skins" class="gold-roll-btn" style="width:100%;margin-top:12px;">
+        ✅ Xác nhận đội hình chiến mã
+      </button>
+    </div>
   </div>
 
   <!-- Rules Modal -->

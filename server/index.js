@@ -171,7 +171,7 @@ io.on('connection', (socket) => {
   socket.data.roomCode = null;
   socket.data.playerId = null;
 
-  socket.on('room:create', async ({ playerId, name, avatar }, cb) => {
+  socket.on('room:create', async ({ playerId, name, avatar, horseSkins }, cb) => {
     try {
       if (!playerId) return cb?.({ ok: false, error: 'Thiếu playerId.' });
 
@@ -184,6 +184,7 @@ io.on('connection', (socket) => {
         id: playerId,
         name: (name || 'Chủ phòng').trim().slice(0, 18),
         avatar,
+        horseSkins,
       });
 
       await store.save(room);
@@ -198,7 +199,7 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('room:join', async ({ roomCode, playerId, name, avatar }, cb) => {
+  socket.on('room:join', async ({ roomCode, playerId, name, avatar, horseSkins }, cb) => {
     try {
       const code = String(roomCode || '').trim().toUpperCase();
       if (!code || !playerId) return cb?.({ ok: false, error: 'Thiếu mã phòng.' });
@@ -210,6 +211,7 @@ io.on('connection', (socket) => {
         id: playerId,
         name: (name || '').trim().slice(0, 18),
         avatar,
+        horseSkins,
       });
       if (!res.ok) return cb?.(res);
 
@@ -224,6 +226,18 @@ io.on('connection', (socket) => {
       console.error('room:join error:', err);
       cb?.({ ok: false, error: 'Lỗi khi vào phòng.' });
     }
+  });
+
+  socket.on('room:updateSkins', async ({ roomCode, playerId, horseSkins }, cb) => {
+    const room = await store.get(roomCode);
+    if (!room) return cb?.({ ok: false, error: 'Phòng không tồn tại.' });
+
+    const res = engine.updatePlayerSkins(room, playerId, horseSkins);
+    if (!res.ok) return cb?.(res);
+
+    await store.save(room);
+    broadcastState(room);
+    cb?.({ ok: true, horseSkins: res.horseSkins });
   });
 
   socket.on('room:settings', async ({ roomCode, playerId, patch }, cb) => {

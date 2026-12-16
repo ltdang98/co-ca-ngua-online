@@ -112,4 +112,18 @@ const moves2d = engine.computeValidMoves(room2d, room2d.players[0], [1, 5]);
 const doorMove = moves2d.find((m) => m.horseId === 0);
 assert.ok(doorMove && doorMove.toProgress === 55 && doorMove.steps === 1, 'With 2 dice [1,5], horse 1 tile before Door must use die 1 to land on Door');
 
-console.log('✅ All authentic 56-tile + 6-stair Cờ Cá Ngựa rule tests passed!');
+// 7. Test PER-HORSE SKIN SELECTION & IN-GAME LOCK
+const roomSkin = engine.createRoom('SKINT', { id: 'p1', name: 'Đỏ', horseSkins: ['zeus', 'poseidon', 'default', 'pegasus'] });
+assert.deepStrictEqual(roomSkin.players[0].horseSkins, ['zeus', 'poseidon', 'default', 'pegasus']);
+// Editable in lobby:
+assert.strictEqual(engine.updatePlayerSkins(roomSkin, 'p1', ['hades', 'ares', 'athena', 'apollo']).ok, true);
+assert.deepStrictEqual(roomSkin.players[0].horseSkins, ['hades', 'ares', 'athena', 'apollo']);
+// Start game freezes each horse's individual skin:
+assert.strictEqual(engine.addPlayerToRoom(roomSkin, { id: 'p2', name: 'Xanh' }).ok, true);
+assert.strictEqual(engine.startGame(roomSkin).ok, true);
+assert.deepStrictEqual(roomSkin.players[0].horses.map((h) => h.skin), ['hades', 'ares', 'athena', 'apollo']);
+// LOCKED once playing:
+const blockedSkinRes = engine.updatePlayerSkins(roomSkin, 'p1', ['troy', 'troy', 'troy', 'troy']);
+assert.strictEqual(blockedSkinRes.ok, false, 'Skin changes must be blocked once match starts');
+
+console.log('✅ All authentic 56-tile + 6-stair Cờ Cá Ngựa & Per-Horse Skin tests passed!');
