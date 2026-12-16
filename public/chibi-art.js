@@ -101,6 +101,21 @@ window.ChibiArt = (() => {
     return HORSE_BY_SLOT[(player?.slot || 0) % HORSE_BY_SLOT.length];
   }
 
+  function getGreekAnimSheet(player, skinId, animType = 'idle') {
+    if (!skinId || !GREEK_SKIN_IDS.has(skinId)) return null;
+    const color = player?.meta?.tetColor || TET_COLORS[(player?.slot || 0) % 4];
+    const spec = animType === 'idle_selected'
+      ? { suffix: 'idle_selected', frames: 6, duration: 0.6 }
+      : animType === 'idle_wait'
+        ? { suffix: 'idle_wait', frames: 3, duration: 0.5 }
+        : { suffix: 'idle', frames: 8, duration: 1.0 };
+    return {
+      src: `/assets/skins/anim/horse_${skinId}_${color}_${spec.suffix}.png`,
+      frames: spec.frames,
+      duration: spec.duration,
+    };
+  }
+
   function getSkinMeta(skinId) {
     return HORSE_SKINS.find((s) => s.id === skinId) || HORSE_SKINS[0];
   }
@@ -112,6 +127,7 @@ window.ChibiArt = (() => {
     getAvatarImgHTML,
     getSkinPreviewSrc,
     getHorseImgSrc,
+    getGreekAnimSheet,
     getSkinMeta,
   };
 })();

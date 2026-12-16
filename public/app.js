@@ -866,9 +866,26 @@
       const naturalFacing = (horseSkin === 'default' || horseSkin === 'ares' || horseSkin === 'hades') ? 'right' : 'left';
       const flipX = desiredFacing !== naturalFacing ? -1 : 1;
 
+      let horseVisualHTML = '';
+      const isActiveWaitTurn = room.status === 'playing' && room.currentTurnPlayerId === player.id && room.turnPhase === 'roll';
+      const greekSheet = spriteState === 'idle'
+        ? Art.getGreekAnimSheet(player, horseSkin, isSelectable ? 'idle_selected' : (isActiveWaitTurn ? 'idle_wait' : 'idle'))
+        : null;
+
+      if (greekSheet) {
+        horseVisualHTML = `
+          <div class="horse-sprite-clip" style="transform:scaleX(${flipX});">
+            <img class="horse-sprite-sheet" src="${greekSheet.src}" alt="Ngựa"
+              style="width:${greekSheet.frames * 100}%;animation:sheetPlay ${greekSheet.duration}s steps(${greekSheet.frames}, end) infinite;" />
+          </div>
+        `;
+      } else {
+        horseVisualHTML = `<img class="piece-horse-img" src="${Art.getHorseImgSrc(player, spriteState, horseSkin)}" alt="Ngựa" style="transform:scaleX(${flipX});" />`;
+      }
+
       token.innerHTML = `
         ${isSelectable ? '<img class="piece-highlight-mai" src="/assets/tet/board/vfx_highlight_mai.png" alt="" />' : ''}
-        <img class="piece-horse-img" src="${Art.getHorseImgSrc(player, spriteState, horseSkin)}" alt="Ngựa" style="transform:scaleX(${flipX});" />
+        ${horseVisualHTML}
       `;
       layer.appendChild(token);
     }
