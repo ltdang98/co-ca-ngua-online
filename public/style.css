@@ -633,8 +633,8 @@ body::before {
     0 15px 0 #4A2511,
     0 28px 42px rgba(24, 8, 4, 0.62);
   background: #FFF6E3;
-  transform: perspective(1150px) rotateX(19deg);
-  transform-origin: center 54%;
+  transform: perspective(1050px) rotateX(25deg) translateY(-2%);
+  transform-origin: center center;
 }
 
 .tet-parchment-clip {
@@ -1511,7 +1511,7 @@ body::before {
       0 7px 0 #7E1318,
       0 9px 0 #4A2511,
       0 14px 24px rgba(24, 8, 4, 0.55);
-    transform: perspective(900px) rotateX(14deg);
+    transform: perspective(860px) rotateX(18deg) translateY(-1.5%);
   }
   .piece-token-3d {
     transform: translate(-50%, -62%) scaleY(1.05);
