@@ -732,6 +732,36 @@
     grid.innerHTML = parts.join('');
   }
 
+  function getHorseDesiredFacing(room, player, horse, prog) {
+    const cfg = room.boardConfig;
+    const maxProg = cfg.trackLen + cfg.homeSteps - 1;
+
+    // Trong chuồng: chuồng bên trái (Đỏ 0, Xanh Lá 3) nhìn sang phải; chuồng bên phải (Dương 1, Vàng 2) nhìn sang trái
+    if (prog === -1) {
+      return (player.slot === 0 || player.slot === 3) ? 'right' : 'left';
+    }
+
+    // Nếu đang ở bậc chuồng của riêng mình
+    if (prog >= cfg.trackLen) {
+      if (player.slot === 0) return 'right'; // Đỏ: trái -> phải vào tâm
+      if (player.slot === 2) return 'left';  // Vàng: phải -> trái vào tâm
+      if (player.slot === 1) return 'left';  // Dương: đi xuống cột giữa
+      return 'right';                        // Xanh Lá: đi lên cột giữa
+    }
+
+    // Đang trên đường chạy ngoài: nhìn theo ô kế tiếp (nếu đi dọc thì nhìn trước theo khúc cua sắp tới)
+    const cur = getHorse3D4PCoords(room, player, horse, prog);
+    for (let look = 1; look <= 7; look++) {
+      const nextP = Math.min(prog + look, maxProg);
+      const nxt = getHorse3D4PCoords(room, player, horse, nextP);
+      if (Math.abs(nxt.left - cur.left) > 0.5) {
+        return nxt.left > cur.left ? 'right' : 'left';
+      }
+      if (nextP >= maxProg) break;
+    }
+    return cur.left < 50 ? 'right' : 'left';
+  }
+
   function renderBoard3D4P(room) {
     renderTetBoardBase(room);
     const layer = document.getElementById('pieces-layer-3d');
@@ -831,9 +861,14 @@
 
       const localFallback = player.id === playerId ? selectedHorseSkins[horse.id] : 'default';
       const horseSkin = horse.skin || player.horseSkins?.[horse.id] || localFallback || 'default';
+      const desiredFacing = getHorseDesiredFacing(room, player, horse, prog);
+      // Ngựa Tết mặc định nhìn sang phải ('right'); 8 skin Hy Lạp nhìn sang trái ('left')
+      const naturalFacing = horseSkin === 'default' ? 'right' : 'left';
+      const flipX = desiredFacing !== naturalFacing ? -1 : 1;
+
       token.innerHTML = `
         ${isSelectable ? '<img class="piece-highlight-mai" src="/assets/tet/board/vfx_highlight_mai.png" alt="" />' : ''}
-        <img class="piece-horse-img" src="${Art.getHorseImgSrc(player, spriteState, horseSkin)}" alt="Ngựa" />
+        <img class="piece-horse-img" src="${Art.getHorseImgSrc(player, spriteState, horseSkin)}" alt="Ngựa" style="transform:scaleX(${flipX});" />
       `;
       layer.appendChild(token);
     }
