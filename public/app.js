@@ -503,7 +503,7 @@
     TET_STABLE_ORIGINS.forEach((st, slot) => {
       const isActive = slot === activeSlot;
       parts.push(`
-        <div class="tet-stable ${isActive ? 'active-stable' : ''}" style="left:${st.left}%;top:${st.top}%;">
+        <div class="tet-stable tet-stable-${st.color} ${isActive ? 'active-stable' : ''}" style="left:${st.left}%;top:${st.top}%;">
           <img src="/assets/tet/board/stable_${st.color}.png" alt="Chuồng ${st.color}" />
         </div>
       `);
