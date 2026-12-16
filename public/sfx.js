@@ -91,6 +91,32 @@ window.SFX = (() => {
     }
   }
 
+  const GREEK_SKINS = new Set(['zeus', 'poseidon', 'hades', 'ares', 'athena', 'apollo', 'pegasus', 'troy']);
+  const skinSfxCache = new Map();
+
+  function playSkinSfx(skinId, action, fallbackKey, volume = 0.78) {
+    if (muted) return;
+    if (skinId && GREEK_SKINS.has(skinId)) {
+      const src = `/assets/skins/sfx/horse_${skinId}_${action}.mp3`;
+      try {
+        let base = skinSfxCache.get(src);
+        if (!base) {
+          base = new Audio(src);
+          base.preload = 'auto';
+          skinSfxCache.set(src, base);
+        }
+        const inst = base.cloneNode();
+        inst.volume = volume;
+        const p = inst.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+        return;
+      } catch {
+        // Fallback below
+      }
+    }
+    playSfx(fallbackKey, volume);
+  }
+
   function setMuted(nextMuted) {
     muted = Boolean(nextMuted);
     localStorage.setItem('ccn_muted', muted ? '1' : '0');
@@ -113,11 +139,11 @@ window.SFX = (() => {
     dice: () => playSfx('dice', 0.75),
     diceLand: () => playSfx('diceLand', 0.72),
     diceSix: () => playSfx('diceSix', 0.8),
-    exitYard: () => playSfx('exitYard', 0.75),
-    hop: () => playSfx('hop', 0.68),
-    kick: () => playSfx('kick', 0.85),
+    exitYard: (skinId = 'default') => playSkinSfx(skinId, 'exit', 'exitYard', 0.78),
+    hop: (_step = 0, skinId = 'default') => playSkinSfx(skinId, 'hop', 'hop', 0.68),
+    kick: (skinId = 'default') => playSkinSfx(skinId, 'kick', 'kick', 0.88),
     safe: () => playSfx('safe', 0.65),
-    finish: () => playSfx('finish', 0.8),
+    finish: (skinId = 'default') => playSkinSfx(skinId, 'goal', 'finish', 0.85),
     turnStart: () => playSfx('turnStart', 0.6),
     timerTick: () => playSfx('timerTick', 0.45),
     chat: () => playSfx('chat', 0.55),

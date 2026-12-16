@@ -1723,6 +1723,25 @@ body::before {
   overflow: hidden;
 }
 
+.goal-skin-vfx {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 240px;
+  height: 240px;
+  object-fit: contain;
+  pointer-events: none;
+  z-index: 40;
+  animation: goalSkinPop 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes goalSkinPop {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.35) rotate(-8deg); }
+  25% { opacity: 1; transform: translate(-50%, -50%) scale(1.15) rotate(4deg); }
+  75% { opacity: 1; transform: translate(-50%, -50%) scale(1.02) rotate(0deg); }
+  100% { opacity: 0; transform: translate(-50%, -56%) scale(1.22); }
+}
+
 .floating-bubble {
   position: absolute;
   padding: 5px 12px;

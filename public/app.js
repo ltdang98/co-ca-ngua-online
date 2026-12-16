@@ -346,8 +346,10 @@
 
     gridEl.querySelectorAll('.skin-card-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        selectedHorseSkins[activeSkinHorseIdx] = btn.dataset.skinId;
+        const picked = btn.dataset.skinId;
+        selectedHorseSkins[activeSkinHorseIdx] = picked;
         saveAndSyncSkins();
+        if (picked !== 'default') window.SFX.exitYard(picked);
       });
     });
   }
@@ -1315,15 +1317,20 @@
       hopFrame: 0,
     };
 
+    const moverPlayer = (displayRoom || currentRoom)?.players?.find((p) => p.id === res.playerId);
+    const moverHorseObj = moverPlayer?.horses?.find((h) => h.id === res.horseId);
+    const moverLocalFallback = res.playerId === playerId ? selectedHorseSkins[res.horseId] : 'default';
+    const moverSkin = moverHorseObj?.skin || moverPlayer?.horseSkins?.[res.horseId] || moverLocalFallback || 'default';
+
     for (let i = 0; i < steps.length; i++) {
       if (!displayRoom) break;
       activeHopAnim.currentProgress = steps[i];
       activeHopAnim.isMidHop = true;
       activeHopAnim.hopFrame = i;
       if (res.fromProgress === -1 && i === 0) {
-        window.SFX.exitYard();
+        window.SFX.exitYard(moverSkin);
       } else {
-        window.SFX.hop(i);
+        window.SFX.hop(i, moverSkin);
       }
       renderBoard(displayRoom);
       await new Promise((r) => setTimeout(r, 110));
@@ -1352,15 +1359,16 @@
     if (displayRoom) renderBoard(displayRoom);
 
     if (res.kicked && res.kicked.length > 0) {
-      triggerKickFX(res.kicked);
+      triggerKickFX(res.kicked, moverSkin);
       setPlayerBubble(res.playerId, 'Đá đẹp! 💥');
       res.kicked.forEach((k) => setPlayerBubble(k.victimId, 'Huhu! 😭'));
       // Chờ popup Ngựa bị đá + banner (1550ms) ẩn hẳn rồi mới mở action/popup tiếp theo
       await new Promise((r) => setTimeout(r, 1600));
     } else if (res.finishedHorse) {
-      window.SFX.finish();
-      setPlayerBubble(res.playerId, 'Về đích! 👑');
-      await new Promise((r) => setTimeout(r, 550));
+      window.SFX.finish(moverSkin);
+      triggerGoalSkinVFX(moverSkin);
+      setPlayerBubble(res.playerId, 'Về đích! 🏁');
+      await new Promise((r) => setTimeout(r, 900));
     } else {
       await new Promise((r) => setTimeout(r, 220));
     }
@@ -1471,7 +1479,19 @@
     setTimeout(() => bubble.remove(), 1800);
   }
 
-  function triggerKickFX(kickedList = []) {
+  function triggerGoalSkinVFX(skinId) {
+    if (!skinId || skinId === 'default') return;
+    const layer = document.getElementById('emote-layer');
+    if (!layer) return;
+    const vfx = document.createElement('img');
+    vfx.className = 'goal-skin-vfx';
+    vfx.src = `/assets/skins/goal_vfx/vfx_goal_${skinId}.png`;
+    vfx.alt = '';
+    layer.appendChild(vfx);
+    setTimeout(() => vfx.remove(), 1100);
+  }
+
+  function triggerKickFX(kickedList = [], attackerSkin = 'default') {
     const frame = document.getElementById('board-frame');
     const banner = document.getElementById('kick-banner');
     const firstVictim = kickedList[0];
@@ -1500,7 +1520,7 @@
     void frame.offsetWidth;
     void banner.offsetWidth;
     frame.classList.add('animate-shake');
-    window.SFX.kick();
+    window.SFX.kick(attackerSkin);
     setTimeout(() => banner.classList.add('hidden'), 1550);
   }
 
