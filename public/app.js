@@ -29,12 +29,11 @@
   ];
 
   // Exact dead-center % of the 4 hoa mai medallions inside each 6×6 corner stable (40%×40% of 15×15 grid)
-  // rot = rotation (deg CW) so each stable's wooden gate faces its Start tile!
   const TET_STABLE_ORIGINS = [
-    { left: 0, top: 0, color: 'red', rot: 0 },        // Slot 0 (TL): gate faces DOWN -> Start (6,0)
-    { left: 60, top: 0, color: 'blue', rot: 90 },     // Slot 1 (TR): gate faces LEFT -> Start (0,8)
-    { left: 60, top: 60, color: 'yellow', rot: 180 }, // Slot 2 (BR): gate faces UP   -> Start (8,14)
-    { left: 0, top: 60, color: 'green', rot: 270 },   // Slot 3 (BL): gate faces RIGHT-> Start (14,6)
+    { left: 0, top: 0, color: 'red' },      // Slot 0: Top-Left
+    { left: 60, top: 0, color: 'blue' },    // Slot 1: Top-Right
+    { left: 60, top: 60, color: 'yellow' }, // Slot 2: Bottom-Right
+    { left: 0, top: 60, color: 'green' },   // Slot 3: Bottom-Left
   ];
   const STABLE_MEDALLION_REL = [
     [0.275, 0.51],
@@ -42,13 +41,6 @@
     [0.275, 0.75],
     [0.725, 0.75],
   ];
-
-  function rotateStableRel(rx, ry, deg) {
-    if (deg === 90) return [1 - ry, rx];
-    if (deg === 180) return [1 - rx, 1 - ry];
-    if (deg === 270) return [ry, 1 - rx];
-    return [rx, ry];
-  }
 
   function cellToPct(row, col) {
     return {
@@ -462,8 +454,7 @@
     const prog = forcedProgress !== null ? forcedProgress : getEffectiveProgress(player, horse);
     if (prog === -1) {
       const origin = TET_STABLE_ORIGINS[player.slot % 4];
-      const [baseX, baseY] = STABLE_MEDALLION_REL[horse.id % 4];
-      const [rx, ry] = rotateStableRel(baseX, baseY, origin.rot);
+      const [rx, ry] = STABLE_MEDALLION_REL[horse.id % 4];
       return {
         left: origin.left + rx * 40,
         top: origin.top + ry * 40,
@@ -508,12 +499,12 @@
 
     const parts = [];
 
-    // 1. 4 Corner Stables (each 6×6 cells = 40% × 40%), rotated so gate faces each color's Start tile
+    // 1. 4 Corner Stables (each 6×6 cells = 40% × 40%)
     TET_STABLE_ORIGINS.forEach((st, slot) => {
       const isActive = slot === activeSlot;
       parts.push(`
         <div class="tet-stable ${isActive ? 'active-stable' : ''}" style="left:${st.left}%;top:${st.top}%;">
-          <img src="/assets/tet/board/stable_${st.color}.png" alt="Chuồng ${st.color}" style="transform:rotate(${st.rot}deg);" />
+          <img src="/assets/tet/board/stable_${st.color}.png" alt="Chuồng ${st.color}" />
         </div>
       `);
     });
