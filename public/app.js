@@ -641,7 +641,6 @@
 
       token.innerHTML = `
         ${isSelectable ? '<img class="piece-highlight-mai" src="/assets/tet/board/vfx_highlight_mai.png" alt="" />' : ''}
-        ${isFinished ? '<span class="piece-crown-3d">👑</span>' : ''}
         <img class="piece-horse-img" src="${Art.getHorseImgSrc(player, spriteState)}" alt="Ngựa" />
       `;
       layer.appendChild(token);
@@ -943,16 +942,6 @@
         preserveAspectRatio: 'xMidYMid meet',
       }, g);
 
-      if (isFinished) {
-        const crown = svgEl('text', {
-          x: 0,
-          y: -size * 0.58,
-          'text-anchor': 'middle',
-          'font-size': '16',
-        }, g);
-        crown.textContent = '👑';
-      }
-
       if (isSelectable) {
         g.addEventListener('click', () => {
           if (isAnimBusy || activeHopAnim) return;
@@ -1158,11 +1147,11 @@
     if (displayRoom) renderBoard(displayRoom);
 
     if (res.kicked && res.kicked.length > 0) {
-      triggerKickFX();
+      triggerKickFX(res.kicked);
       setPlayerBubble(res.playerId, 'Đá đẹp! 💥');
       res.kicked.forEach((k) => setPlayerBubble(k.victimId, 'Huhu! 😭'));
-      // Chờ banner Đá Quân (1350ms) ẩn hẳn rồi mới mở action/popup tiếp theo
-      await new Promise((r) => setTimeout(r, 1400));
+      // Chờ popup Ngựa bị đá + banner (1550ms) ẩn hẳn rồi mới mở action/popup tiếp theo
+      await new Promise((r) => setTimeout(r, 1600));
     } else if (res.finishedHorse) {
       window.SFX.finish();
       setPlayerBubble(res.playerId, 'Về đích! 👑');
@@ -1277,15 +1266,34 @@
     setTimeout(() => bubble.remove(), 1800);
   }
 
-  function triggerKickFX() {
+  function triggerKickFX(kickedList = []) {
     const frame = document.getElementById('board-frame');
     const banner = document.getElementById('kick-banner');
+    const firstVictim = kickedList[0];
+    const victimPlayer = firstVictim
+      ? (displayRoom || currentRoom)?.players?.find((p) => p.id === firstVictim.victimId)
+      : null;
+    const kickedImgSrc = victimPlayer
+      ? Art.getHorseImgSrc(victimPlayer, 'kicked')
+      : '/assets/tet/pieces/horse_red_kicked.png';
+    const victimLabel = victimPlayer ? `${escapeHtml(victimPlayer.name)} bị đá bay về chuồng!` : 'ĐÁ BAY VỀ CHUỒNG!';
+
+    banner.innerHTML = `
+      <div class="kick-horse-stage">
+        <img class="kick-impact-bg" src="/assets/tet/board/vfx_impact_burst.png" alt="" />
+        <img class="kick-horse-img" src="${kickedImgSrc}" alt="Ngựa bị đá" />
+        <img class="kick-dizzy-stars" src="/assets/tet/board/vfx_stars_dizzy.png" alt="" />
+      </div>
+      <div class="kick-banner-text">💥 ${victimLabel}</div>
+    `;
+
     frame.classList.remove('animate-shake');
     banner.classList.remove('hidden');
     void frame.offsetWidth;
+    void banner.offsetWidth;
     frame.classList.add('animate-shake');
     window.SFX.kick();
-    setTimeout(() => banner.classList.add('hidden'), 1350);
+    setTimeout(() => banner.classList.add('hidden'), 1550);
   }
 
   function applyRoomState(room) {

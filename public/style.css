@@ -1728,19 +1728,79 @@ body::before {
   position: absolute;
   top: 50%;
   left: 50%;
-  z-index: 30;
+  z-index: 45;
   pointer-events: none;
-  padding: 10px 22px;
-  border-radius: 18px;
-  background: #E44D4D;
-  color: #FFFFFF;
-  font-family: 'Baloo 2', cursive;
-  font-size: 20px;
-  font-weight: 800;
-  border: 3px solid #522E14;
-  box-shadow: 0 6px 0 #522E14, 0 12px 26px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 24px 12px;
+  border-radius: 22px;
+  background: linear-gradient(180deg, #D62828 0%, #9E1B1B 100%);
+  color: #FFF6E3;
+  border: 3.5px solid #F5C451;
+  box-shadow: 0 7px 0 #4A2511, 0 18px 36px rgba(34, 10, 4, 0.58);
   white-space: nowrap;
-  animation: kickPop 1.35s ease-out forwards;
+  animation: kickPop 1.55s ease-out forwards;
+}
+
+.kick-horse-stage {
+  position: relative;
+  width: 112px;
+  height: 112px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.kick-impact-bg {
+  position: absolute;
+  inset: -14%;
+  width: 128%;
+  height: 128%;
+  object-fit: contain;
+  opacity: 0.92;
+  animation: kickBurstSpin 1.55s ease-out forwards;
+}
+
+.kick-horse-img {
+  position: relative;
+  z-index: 2;
+  width: 96px;
+  height: 96px;
+  object-fit: contain;
+  filter: drop-shadow(0 5px 8px rgba(45, 16, 6, 0.5));
+  animation: kickHorseWobble 0.45s ease-in-out infinite;
+}
+
+.kick-dizzy-stars {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  width: 68px;
+  height: 44px;
+  transform: translateX(-50%);
+  object-fit: contain;
+  z-index: 3;
+}
+
+.kick-banner-text {
+  font-family: 'Baloo 2', cursive;
+  font-size: 19px;
+  font-weight: 800;
+  color: #FFE7A0;
+  text-shadow: 0 2px 0 #4A2511;
+}
+
+@keyframes kickBurstSpin {
+  0% { transform: scale(0.5) rotate(-12deg); opacity: 0; }
+  25% { transform: scale(1.12) rotate(8deg); opacity: 1; }
+  100% { transform: scale(1.0) rotate(24deg); opacity: 0.85; }
+}
+
+@keyframes kickHorseWobble {
+  0%, 100% { transform: rotate(-10deg) translateY(0); }
+  50% { transform: rotate(10deg) translateY(-6px); }
 }
 
 .toast {
