@@ -605,7 +605,7 @@ body::before {
 
 /* Exact 3D Perspective Tilted 4-Player Board Artwork (1024 x 697 — strict 1:1 lock with zero letterboxing!) */
 .board-frame.mode-3d-4p {
-  width: min(98dvh, calc(100vw - 260px));
+  width: min(94dvh, calc(100vw - 260px));
   max-width: none;
   height: auto;
   aspect-ratio: 1 / 1;
@@ -629,11 +629,11 @@ body::before {
     inset 0 0 0 3px #F5C451,
     0 0 0 3px #F5C451,
     0 0 0 6px #4A2511,
-    0 12px 0 #7E1318,
-    0 15px 0 #4A2511,
-    0 28px 42px rgba(24, 8, 4, 0.62);
+    0 11px 0 #7E1318,
+    0 14px 0 #4A2511,
+    0 24px 38px rgba(24, 8, 4, 0.58);
   background: #FFF6E3;
-  transform: perspective(1050px) rotateX(25deg) translateY(-2%);
+  transform: perspective(1850px) rotateX(22deg) translateY(-4.5%);
   transform-origin: center center;
 }
 
@@ -1493,7 +1493,7 @@ body::before {
     transform: perspective(900px) rotateX(15deg);
   }
   .board-frame.mode-3d-4p {
-    width: min(98dvh, calc(100vw - 256px));
+    width: min(94dvh, calc(100vw - 256px));
     height: auto;
     aspect-ratio: 1 / 1;
     padding: 0;
@@ -1511,7 +1511,7 @@ body::before {
       0 7px 0 #7E1318,
       0 9px 0 #4A2511,
       0 14px 24px rgba(24, 8, 4, 0.55);
-    transform: perspective(860px) rotateX(18deg) translateY(-1.5%);
+    transform: perspective(1400px) rotateX(17deg) translateY(-3%);
   }
   .piece-token-3d {
     transform: translate(-50%, -62%) scaleY(1.05);
