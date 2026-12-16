@@ -737,8 +737,8 @@ body::before {
 
 .piece-token-3d {
   position: absolute;
-  transform: translate(-50%, -68%) rotateX(-19deg);
-  transform-origin: center 80%;
+  transform: translate(-50%, -62%) translateZ(4px) rotateX(-19deg);
+  transform-origin: center 100%;
   transition: left 0.15s ease-in-out, top 0.15s ease-in-out, transform 0.14s ease;
   pointer-events: auto;
   cursor: default;
@@ -749,7 +749,7 @@ body::before {
 }
 
 .piece-token-3d.hopping {
-  transform: translate(-50%, -94%) rotateX(-19deg) scale(1.18) !important;
+  transform: translate(-50%, -88%) translateZ(16px) rotateX(-19deg) scale(1.18) !important;
   z-index: 65 !important;
 }
 
@@ -954,8 +954,8 @@ body::before {
 }
 
 @keyframes chibiBounce3D {
-  0%, 100% { transform: translate(-50%, -68%) rotateX(-19deg) scale(1.06); }
-  50% { transform: translate(-50%, -86%) rotateX(-19deg) scale(1.15); }
+  0%, 100% { transform: translate(-50%, -62%) translateZ(4px) rotateX(-19deg) scale(1.06); }
+  50% { transform: translate(-50%, -80%) translateZ(12px) rotateX(-19deg) scale(1.15); }
 }
 
 @keyframes pulseRing3D {
@@ -1515,10 +1515,10 @@ body::before {
     transform: perspective(900px) rotateX(14deg);
   }
   .piece-token-3d {
-    transform: translate(-50%, -66%) rotateX(-14deg);
+    transform: translate(-50%, -62%) translateZ(4px) rotateX(-14deg);
   }
   .piece-token-3d.hopping {
-    transform: translate(-50%, -90%) rotateX(-14deg) scale(1.18) !important;
+    transform: translate(-50%, -86%) translateZ(14px) rotateX(-14deg) scale(1.18) !important;
   }
   .board-stage {
     border-width: 2px;
