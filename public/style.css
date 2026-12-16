@@ -605,7 +605,7 @@ body::before {
 
 /* Exact 3D Perspective Tilted 4-Player Board Artwork (1024 x 697 — strict 1:1 lock with zero letterboxing!) */
 .board-frame.mode-3d-4p {
-  width: min(94dvh, calc(100vw - 320px), 860px);
+  width: min(96dvh, calc(100vw - 300px), 920px);
   height: auto;
   aspect-ratio: 1 / 1;
   background: transparent;
@@ -624,14 +624,24 @@ body::before {
   filter: drop-shadow(0 16px 28px rgba(34, 12, 6, 0.55));
 }
 
+.tet-parchment-clip {
+  position: absolute;
+  inset: 15.6%;
+  border-radius: 12px;
+  overflow: hidden;
+  z-index: 1;
+  pointer-events: none;
+  background: #FFF6E3;
+}
+
 .tet-board-bg {
   position: absolute;
-  inset: 15%;
-  width: 70%;
-  height: 70%;
-  object-fit: fill;
+  left: -7%;
+  top: -7%;
+  width: 114%;
+  height: 114%;
+  object-fit: cover;
   pointer-events: none;
-  z-index: 1;
 }
 
 .tet-board-frame {
@@ -646,7 +656,7 @@ body::before {
 
 .tet-grid-wrap {
   position: absolute;
-  inset: 16.8%;
+  inset: 18.2%;
   z-index: 10;
 }
 
