@@ -25,7 +25,7 @@ window.SFX = (() => {
     defeat: '/assets/tet/audio/sfx/defeat.mp3',
   };
 
-  const BGM_VOLUME = 0.28;
+  const BGM_VOLUME = 0.22;
   let muted = localStorage.getItem('ccn_muted') === '1';
   let currentBgmKey = null;
   let currentBgmAudio = null;
@@ -76,14 +76,13 @@ window.SFX = (() => {
     tryStartBgm();
   }
 
-  function playSfx(key, volume = 0.72) {
+  function playSfx(key, volume = 0.85) {
     if (muted) return;
     const src = SFX_FILES[key];
     if (!src) return;
     try {
-      const base = sfxCache[key];
-      const inst = base ? base.cloneNode() : new Audio(src);
-      inst.volume = volume;
+      const inst = new Audio(src);
+      inst.volume = Math.min(1, volume);
       const p = inst.play();
       if (p && typeof p.catch === 'function') p.catch(() => {});
     } catch {
@@ -92,21 +91,14 @@ window.SFX = (() => {
   }
 
   const GREEK_SKINS = new Set(['zeus', 'poseidon', 'hades', 'ares', 'athena', 'apollo', 'pegasus', 'troy']);
-  const skinSfxCache = new Map();
 
-  function playSkinSfx(skinId, action, fallbackKey, volume = 0.78) {
+  function playSkinSfx(skinId, action, fallbackKey, volume = 1.0) {
     if (muted) return;
     if (skinId && GREEK_SKINS.has(skinId)) {
       const src = `/assets/skins/sfx/horse_${skinId}_${action}.mp3`;
       try {
-        let base = skinSfxCache.get(src);
-        if (!base) {
-          base = new Audio(src);
-          base.preload = 'auto';
-          skinSfxCache.set(src, base);
-        }
-        const inst = base.cloneNode();
-        inst.volume = volume;
+        const inst = new Audio(src);
+        inst.volume = Math.min(1, volume);
         const p = inst.play();
         if (p && typeof p.catch === 'function') p.catch(() => {});
         return;
@@ -139,11 +131,11 @@ window.SFX = (() => {
     dice: () => playSfx('dice', 0.75),
     diceLand: () => playSfx('diceLand', 0.72),
     diceSix: () => playSfx('diceSix', 0.8),
-    exitYard: (skinId = 'default') => playSkinSfx(skinId, 'exit', 'exitYard', 0.78),
-    hop: (_step = 0, skinId = 'default') => playSkinSfx(skinId, 'hop', 'hop', 0.68),
-    kick: (skinId = 'default') => playSkinSfx(skinId, 'kick', 'kick', 0.88),
-    safe: () => playSfx('safe', 0.65),
-    finish: (skinId = 'default') => playSkinSfx(skinId, 'goal', 'finish', 0.85),
+    exitYard: (skinId = 'default') => playSkinSfx(skinId, 'exit', 'exitYard', 1.0),
+    hop: (_step = 0, skinId = 'default') => playSkinSfx(skinId, 'hop', 'hop', 0.92),
+    kick: (skinId = 'default') => playSkinSfx(skinId, 'kick', 'kick', 1.0),
+    safe: () => playSfx('safe', 0.75),
+    finish: (skinId = 'default') => playSkinSfx(skinId, 'goal', 'finish', 1.0),
     turnStart: () => playSfx('turnStart', 0.6),
     timerTick: () => playSfx('timerTick', 0.45),
     chat: () => playSfx('chat', 0.55),

@@ -196,10 +196,10 @@
   syncMuteButtons();
   window.SFX.playBGM('menu');
 
-  // Subtle click SFX on all UI buttons
+  // Subtle click SFX on all UI buttons (skip skin cards so skin preview sound plays cleanly)
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('button');
-    if (btn && !btn.disabled && btn.id !== 'btn-mute' && btn.id !== 'btn-mute-ig') {
+    if (btn && !btn.disabled && btn.id !== 'btn-mute' && btn.id !== 'btn-mute-ig' && !btn.classList.contains('skin-card-btn')) {
       window.SFX.click();
     }
   });
