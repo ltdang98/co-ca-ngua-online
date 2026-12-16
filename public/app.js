@@ -169,7 +169,28 @@
     btnLeave.classList.toggle('hidden', name === 'home');
     document.getElementById('main-topbar').classList.toggle('hidden', name === 'game');
     document.body.classList.toggle('in-room', name !== 'home');
+    if (window.SFX?.playBGM) {
+      window.SFX.playBGM(name === 'home' ? 'menu' : name);
+    }
   }
+
+  // Sync mute icon & start menu BGM (starts automatically on first tap/click)
+  function syncMuteButtons() {
+    const icon = window.SFX.isMuted() ? '🔇' : '🔊';
+    btnMute.textContent = icon;
+    const igMute = document.getElementById('btn-mute-ig');
+    if (igMute) igMute.textContent = icon;
+  }
+  syncMuteButtons();
+  window.SFX.playBGM('menu');
+
+  // Subtle click SFX on all UI buttons
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (btn && !btn.disabled && btn.id !== 'btn-mute' && btn.id !== 'btn-mute-ig') {
+      window.SFX.click();
+    }
+  });
 
   // ==================== TẾT DICE WITH REAL PNG FACES & ROLL FRAMES ====================
   [1, 2, 3, 4, 5, 6].forEach((n) => {
@@ -256,8 +277,14 @@
 
   // Rules Modal
   const rulesModal = document.getElementById('rules-modal');
-  document.getElementById('btn-rules').addEventListener('click', () => rulesModal.classList.remove('hidden'));
-  document.getElementById('btn-rules-ig')?.addEventListener('click', () => rulesModal.classList.remove('hidden'));
+  document.getElementById('btn-rules').addEventListener('click', () => {
+    rulesModal.classList.remove('hidden');
+    window.SFX.popup();
+  });
+  document.getElementById('btn-rules-ig')?.addEventListener('click', () => {
+    rulesModal.classList.remove('hidden');
+    window.SFX.popup();
+  });
   document.getElementById('btn-close-rules').addEventListener('click', () => rulesModal.classList.add('hidden'));
   rulesModal.addEventListener('click', (e) => {
     if (e.target === rulesModal) rulesModal.classList.add('hidden');
@@ -1004,11 +1031,16 @@
       document.getElementById('victory-sub').textContent = `Cả ${room.settings.horsesPerPlayer} chiến mã Chibi đã về đích thành công!`;
       document.getElementById('btn-rematch').classList.toggle('hidden', room.hostId !== playerId);
       document.getElementById('victory-modal').classList.remove('hidden');
-      window.SFX.win();
+      if (room.winnerId === playerId) {
+        window.SFX.win();
+      } else {
+        window.SFX.defeat();
+      }
     }
   }
 
   // ==================== CENTER-SCREEN DICE OVERLAY (STRICT SEQUENTIAL) ====================
+  let lastTurnStartKey = '';
   function updateDiceOverlay(room) {
     if (!room || isAnimBusy || activeHopAnim) return;
     const overlay = document.getElementById('dice-center-overlay');
@@ -1021,6 +1053,11 @@
 
     const isMyRollPhase = room.status === 'playing' && room.currentTurnPlayerId === playerId && room.turnPhase === 'roll';
     if (isMyRollPhase) {
+      const turnKey = `${room.code}_${room.turnIndex}_${room.turnDeadline || ''}`;
+      if (turnKey !== lastTurnStartKey) {
+        lastTurnStartKey = turnKey;
+        window.SFX.turnStart();
+      }
       overlay.classList.remove('hidden', 'fade-out', 'passive-mode');
       titleEl.textContent = '⭐ TỚI LƯỢT BẠN!';
       btnRoll.classList.remove('hidden');
@@ -1062,7 +1099,6 @@
     for (let i = 0; i < delays.length; i++) {
       renderDice3D(d1, (i % 6) + 1, true);
       if (dice.length > 1) renderDice3D(d2, ((i + 3) % 6) + 1, true);
-      if (i === 4) window.SFX.dice();
       await new Promise((r) => setTimeout(r, delays[i]));
     }
 
@@ -1074,6 +1110,9 @@
     const isBonus = dice.length === 1
       ? (dice[0] === 1 || dice[0] === 6)
       : (dice[0] === dice[1] || (dice[0] === 1 && dice[1] === 6) || (dice[0] === 6 && dice[1] === 1));
+
+    window.SFX.diceLand();
+    if (isBonus) window.SFX.diceSix();
 
     void d1.offsetWidth;
     d1.classList.add('dice-land');
@@ -1128,7 +1167,11 @@
       activeHopAnim.currentProgress = steps[i];
       activeHopAnim.isMidHop = true;
       activeHopAnim.hopFrame = i;
-      window.SFX.hop(i);
+      if (res.fromProgress === -1 && i === 0) {
+        window.SFX.exitYard();
+      } else {
+        window.SFX.hop(i);
+      }
       renderBoard(displayRoom);
       await new Promise((r) => setTimeout(r, 110));
 
@@ -1440,6 +1483,7 @@
     showFloatingBubble(ev.name, ev.emoji, pl?.meta?.color || '#522E14');
   });
 
+  let lastTickSec = -1;
   setInterval(() => {
     const pill = document.getElementById('timer-pill');
     if (!pill || !currentRoom || currentRoom.status !== 'playing' || !currentRoom.turnDeadline) return;
@@ -1447,5 +1491,11 @@
     pill.textContent = `⏱ ${left}s`;
     pill.style.background = left <= 5 ? '#FDE0E0' : '#FFF5D6';
     pill.style.color = left <= 5 ? '#A62525' : '#522E14';
+    if (left > 0 && left <= 5 && left !== lastTickSec && currentRoom.currentTurnPlayerId === playerId) {
+      lastTickSec = left;
+      window.SFX.timerTick();
+    } else if (left > 5) {
+      lastTickSec = -1;
+    }
   }, 250);
 })();

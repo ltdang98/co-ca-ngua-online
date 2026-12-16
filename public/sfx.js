@@ -1,72 +1,127 @@
-// Pure Web Audio API sound effects (không cần tải file MP3 ngoài)
+// Cờ Cá Ngựa Tết Audio Manager (3 BGM + 16 SFX MP3s, browser-autoplay-safe)
 window.SFX = (() => {
-  let ctx = null;
-  let muted = false;
+  const BGM_TRACKS = {
+    menu: '/assets/tet/audio/bgm/bgm_menu.mp3',
+    lobby: '/assets/tet/audio/bgm/bgm_lobby.mp3',
+    game: '/assets/tet/audio/bgm/bgm_game.mp3',
+  };
 
-  function getCtx() {
-    if (muted) return null;
-    if (!ctx) {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (AudioCtx) ctx = new AudioCtx();
+  const SFX_FILES = {
+    click: '/assets/tet/audio/sfx/btn_click.mp3',
+    hover: '/assets/tet/audio/sfx/btn_hover.mp3',
+    popup: '/assets/tet/audio/sfx/popup_open.mp3',
+    dice: '/assets/tet/audio/sfx/dice_roll.mp3',
+    diceLand: '/assets/tet/audio/sfx/dice_land.mp3',
+    diceSix: '/assets/tet/audio/sfx/dice_six.mp3',
+    exitYard: '/assets/tet/audio/sfx/pawn_exit_yard.mp3',
+    hop: '/assets/tet/audio/sfx/pawn_hop.mp3',
+    kick: '/assets/tet/audio/sfx/pawn_kick.mp3',
+    safe: '/assets/tet/audio/sfx/pawn_safe.mp3',
+    finish: '/assets/tet/audio/sfx/pawn_goal.mp3',
+    turnStart: '/assets/tet/audio/sfx/turn_start.mp3',
+    timerTick: '/assets/tet/audio/sfx/timer_tick.mp3',
+    chat: '/assets/tet/audio/sfx/chat_pop.mp3',
+    win: '/assets/tet/audio/sfx/victory.mp3',
+    defeat: '/assets/tet/audio/sfx/defeat.mp3',
+  };
+
+  const BGM_VOLUME = 0.28;
+  let muted = localStorage.getItem('ccn_muted') === '1';
+  let currentBgmKey = null;
+  let currentBgmAudio = null;
+  let unlocked = false;
+
+  // Preload SFX templates so playback is instant
+  const sfxCache = {};
+  Object.entries(SFX_FILES).forEach(([key, src]) => {
+    const a = new Audio(src);
+    a.preload = 'auto';
+    sfxCache[key] = a;
+  });
+
+  function tryStartBgm() {
+    if (muted || !currentBgmAudio) return;
+    const p = currentBgmAudio.play();
+    if (p && typeof p.catch === 'function') {
+      p.catch(() => {});
     }
-    if (ctx && ctx.state === 'suspended') {
-      ctx.resume().catch(() => {});
-    }
-    return ctx;
   }
 
-  function tone(freq, duration, type = 'sine', gainVal = 0.12, delay = 0) {
-    const c = getCtx();
-    if (!c) return;
-    const now = c.currentTime + delay;
-    const osc = c.createOscillator();
-    const gain = c.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, now);
-    gain.gain.setValueAtTime(gainVal, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-    osc.connect(gain);
-    gain.connect(c.destination);
-    osc.start(now);
-    osc.stop(now + duration);
+  function unlockAudio() {
+    if (unlocked) return;
+    unlocked = true;
+    tryStartBgm();
+    window.removeEventListener('pointerdown', unlockAudio);
+    window.removeEventListener('keydown', unlockAudio);
+  }
+  window.addEventListener('pointerdown', unlockAudio, { passive: true });
+  window.addEventListener('keydown', unlockAudio, { passive: true });
+
+  function playBGM(key) {
+    const src = BGM_TRACKS[key];
+    if (!src) return;
+    if (currentBgmKey === key && currentBgmAudio) {
+      if (!muted && currentBgmAudio.paused) tryStartBgm();
+      return;
+    }
+    if (currentBgmAudio) {
+      currentBgmAudio.pause();
+      currentBgmAudio.currentTime = 0;
+    }
+    currentBgmKey = key;
+    const audio = new Audio(src);
+    audio.loop = true;
+    audio.volume = BGM_VOLUME;
+    currentBgmAudio = audio;
+    tryStartBgm();
+  }
+
+  function playSfx(key, volume = 0.72) {
+    if (muted) return;
+    const src = SFX_FILES[key];
+    if (!src) return;
+    try {
+      const base = sfxCache[key];
+      const inst = base ? base.cloneNode() : new Audio(src);
+      inst.volume = volume;
+      const p = inst.play();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } catch {
+      // Ignore autoplay errors before first interaction
+    }
+  }
+
+  function setMuted(nextMuted) {
+    muted = Boolean(nextMuted);
+    localStorage.setItem('ccn_muted', muted ? '1' : '0');
+    if (currentBgmAudio) {
+      if (muted) {
+        currentBgmAudio.pause();
+      } else {
+        tryStartBgm();
+      }
+    }
+    return muted;
   }
 
   return {
     isMuted: () => muted,
-    toggleMute: () => {
-      muted = !muted;
-      return muted;
-    },
-    dice() {
-      [260, 340, 290, 420].forEach((f, i) => tone(f, 0.06, 'triangle', 0.1, i * 0.055));
-    },
-    hop(step = 0) {
-      tone(380 + Math.min(step, 10) * 32, 0.09, 'sine', 0.12);
-    },
-    kick() {
-      const c = getCtx();
-      if (!c) return;
-      const now = c.currentTime;
-      const osc = c.createOscillator();
-      const gain = c.createGain();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(480, now);
-      osc.frequency.exponentialRampToValueAtTime(110, now + 0.28);
-      gain.gain.setValueAtTime(0.16, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
-      osc.connect(gain);
-      gain.connect(c.destination);
-      osc.start(now);
-      osc.stop(now + 0.32);
-    },
-    finish() {
-      [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.16, 'triangle', 0.13, i * 0.08));
-    },
-    win() {
-      [523, 659, 784, 659, 1046].forEach((f, i) => tone(f, 0.22, 'triangle', 0.15, i * 0.11));
-    },
-    chat() {
-      tone(680, 0.07, 'sine', 0.06);
-    },
+    toggleMute: () => setMuted(!muted),
+    playBGM,
+    click: () => playSfx('click', 0.45),
+    popup: () => playSfx('popup', 0.55),
+    dice: () => playSfx('dice', 0.75),
+    diceLand: () => playSfx('diceLand', 0.72),
+    diceSix: () => playSfx('diceSix', 0.8),
+    exitYard: () => playSfx('exitYard', 0.75),
+    hop: () => playSfx('hop', 0.68),
+    kick: () => playSfx('kick', 0.85),
+    safe: () => playSfx('safe', 0.65),
+    finish: () => playSfx('finish', 0.8),
+    turnStart: () => playSfx('turnStart', 0.6),
+    timerTick: () => playSfx('timerTick', 0.45),
+    chat: () => playSfx('chat', 0.55),
+    win: () => playSfx('win', 0.88),
+    defeat: () => playSfx('defeat', 0.82),
   };
 })();
