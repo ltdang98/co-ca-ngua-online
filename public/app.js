@@ -253,6 +253,7 @@
 
   function saveAndSyncSkins() {
     localStorage.setItem('ccn_horse_skins_v1', JSON.stringify(selectedHorseSkins));
+    selectedHorseSkins.forEach((s) => window.SFX?.preloadSkin?.(s));
     renderSkinMiniStrips();
     renderSkinModal();
     if (currentRoom && currentRoom.status === 'lobby') {
@@ -1540,8 +1541,15 @@
       return;
     }
 
-    // Đảm bảo khóa & đóng tủ skin ngay khi ván đấu bắt đầu!
+    // Đảm bảo khóa & đóng tủ skin ngay khi ván đấu bắt đầu + preload âm thanh tất cả skin trong phòng!
     skinModal?.classList.add('hidden');
+    if (window.SFX?.preloadSkin) {
+      selectedHorseSkins.forEach((s) => window.SFX.preloadSkin(s));
+      (room.players || []).forEach((p) => {
+        (p.horseSkins || []).forEach((s) => window.SFX.preloadSkin(s));
+        (p.horses || []).forEach((h) => window.SFX.preloadSkin(h.skin));
+      });
+    }
     switchScreen('game');
     if (!displayRoom || !isAnimBusy) {
       displayRoom = cloneRoom(room);

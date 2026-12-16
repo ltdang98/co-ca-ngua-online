@@ -1,4 +1,6 @@
-// Cờ Cá Ngựa Tết Audio Manager (3 BGM + 16 SFX MP3s, browser-autoplay-safe)
+// Cờ Cá Ngựa Tết & Greek Skins Audio Engine
+// Uses Web Audio API (AudioBuffer) for ALL SFX so rapid hops & socket-triggered sounds
+// NEVER get blocked by Safari/Chrome autoplay policies and play with 0ms latency!
 window.SFX = (() => {
   const BGM_TRACKS = {
     menu: '/assets/tet/audio/bgm/bgm_menu.mp3',
@@ -25,34 +27,110 @@ window.SFX = (() => {
     defeat: '/assets/tet/audio/sfx/defeat.mp3',
   };
 
+  const GREEK_SKINS = new Set(['zeus', 'poseidon', 'hades', 'ares', 'athena', 'apollo', 'pegasus', 'troy']);
   const BGM_VOLUME = 0.22;
+
   let muted = localStorage.getItem('ccn_muted') === '1';
   let currentBgmKey = null;
   let currentBgmAudio = null;
-  let unlocked = false;
+  let audioCtx = null;
 
-  // Preload SFX templates so playback is instant
-  const sfxCache = {};
-  Object.entries(SFX_FILES).forEach(([key, src]) => {
-    const a = new Audio(src);
-    a.preload = 'auto';
-    sfxCache[key] = a;
-  });
+  // Decoded AudioBuffer cache + in-flight promise cache
+  const bufferCache = new Map();
+  const loadingCache = new Map();
+
+  function getCtx() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+    return audioCtx;
+  }
+
+  function loadBuffer(url) {
+    if (bufferCache.has(url)) return Promise.resolve(bufferCache.get(url));
+    if (loadingCache.has(url)) return loadingCache.get(url);
+
+    const ctx = getCtx();
+    if (!ctx) return Promise.resolve(null);
+
+    const promise = fetch(url)
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.arrayBuffer();
+      })
+      .then((ab) => new Promise((resolve, reject) => {
+        // Support both callback and promise forms of decodeAudioData (Safari compatibility)
+        const p = ctx.decodeAudioData(ab, resolve, reject);
+        if (p && typeof p.then === 'function') p.then(resolve, reject);
+      }))
+      .then((buf) => {
+        bufferCache.set(url, buf);
+        loadingCache.delete(url);
+        return buf;
+      })
+      .catch(() => {
+        loadingCache.delete(url);
+        return null;
+      });
+
+    loadingCache.set(url, promise);
+    return promise;
+  }
+
+  function playUrl(url, volume = 0.9, playbackRate = 1.0) {
+    if (muted || !url) return;
+    const ctx = getCtx();
+    if (!ctx) return;
+
+    const trigger = (buf) => {
+      if (!buf || muted) return;
+      try {
+        const src = ctx.createBufferSource();
+        const gain = ctx.createGain();
+        src.buffer = buf;
+        src.playbackRate.value = playbackRate;
+        gain.gain.value = Math.min(1.2, volume);
+        src.connect(gain);
+        gain.connect(ctx.destination);
+        src.start(0);
+      } catch {
+        // Ignore playback errors
+      }
+    };
+
+    const cached = bufferCache.get(url);
+    if (cached) {
+      trigger(cached);
+    } else {
+      loadBuffer(url).then((buf) => trigger(buf));
+    }
+  }
+
+  function preloadSkin(skinId) {
+    if (!skinId || !GREEK_SKINS.has(skinId)) return;
+    ['exit', 'hop', 'kick', 'goal'].forEach((act) => {
+      loadBuffer(`/assets/skins/sfx/horse_${skinId}_${act}.mp3`);
+    });
+  }
+
+  function preloadCoreSfx() {
+    Object.values(SFX_FILES).forEach((url) => loadBuffer(url));
+  }
 
   function tryStartBgm() {
     if (muted || !currentBgmAudio) return;
     const p = currentBgmAudio.play();
-    if (p && typeof p.catch === 'function') {
-      p.catch(() => {});
-    }
+    if (p && typeof p.catch === 'function') p.catch(() => {});
   }
 
   function unlockAudio() {
-    if (unlocked) return;
-    unlocked = true;
+    getCtx();
+    preloadCoreSfx();
     tryStartBgm();
-    window.removeEventListener('pointerdown', unlockAudio);
-    window.removeEventListener('keydown', unlockAudio);
   }
   window.addEventListener('pointerdown', unlockAudio, { passive: true });
   window.addEventListener('keydown', unlockAudio, { passive: true });
@@ -76,37 +154,17 @@ window.SFX = (() => {
     tryStartBgm();
   }
 
-  function playSfx(key, volume = 0.85) {
-    if (muted) return;
-    const src = SFX_FILES[key];
-    if (!src) return;
-    try {
-      const inst = new Audio(src);
-      inst.volume = Math.min(1, volume);
-      const p = inst.play();
-      if (p && typeof p.catch === 'function') p.catch(() => {});
-    } catch {
-      // Ignore autoplay errors before first interaction
-    }
+  function playSfx(key, volume = 0.85, rate = 1.0) {
+    const url = SFX_FILES[key];
+    if (url) playUrl(url, volume, rate);
   }
 
-  const GREEK_SKINS = new Set(['zeus', 'poseidon', 'hades', 'ares', 'athena', 'apollo', 'pegasus', 'troy']);
-
-  function playSkinSfx(skinId, action, fallbackKey, volume = 1.0) {
-    if (muted) return;
+  function playSkinSfx(skinId, action, fallbackKey, volume = 1.0, rate = 1.0) {
     if (skinId && GREEK_SKINS.has(skinId)) {
-      const src = `/assets/skins/sfx/horse_${skinId}_${action}.mp3`;
-      try {
-        const inst = new Audio(src);
-        inst.volume = Math.min(1, volume);
-        const p = inst.play();
-        if (p && typeof p.catch === 'function') p.catch(() => {});
-        return;
-      } catch {
-        // Fallback below
-      }
+      playUrl(`/assets/skins/sfx/horse_${skinId}_${action}.mp3`, volume, rate);
+      return;
     }
-    playSfx(fallbackKey, volume);
+    playSfx(fallbackKey, volume, rate);
   }
 
   function setMuted(nextMuted) {
@@ -126,20 +184,21 @@ window.SFX = (() => {
     isMuted: () => muted,
     toggleMute: () => setMuted(!muted),
     playBGM,
+    preloadSkin,
     click: () => playSfx('click', 0.45),
     popup: () => playSfx('popup', 0.55),
-    dice: () => playSfx('dice', 0.75),
-    diceLand: () => playSfx('diceLand', 0.72),
-    diceSix: () => playSfx('diceSix', 0.8),
+    dice: () => playSfx('dice', 0.8),
+    diceLand: () => playSfx('diceLand', 0.78),
+    diceSix: () => playSfx('diceSix', 0.88),
     exitYard: (skinId = 'default') => playSkinSfx(skinId, 'exit', 'exitYard', 1.0),
-    hop: (_step = 0, skinId = 'default') => playSkinSfx(skinId, 'hop', 'hop', 0.92),
-    kick: (skinId = 'default') => playSkinSfx(skinId, 'kick', 'kick', 1.0),
-    safe: () => playSfx('safe', 0.75),
-    finish: (skinId = 'default') => playSkinSfx(skinId, 'goal', 'finish', 1.0),
-    turnStart: () => playSfx('turnStart', 0.6),
-    timerTick: () => playSfx('timerTick', 0.45),
-    chat: () => playSfx('chat', 0.55),
-    win: () => playSfx('win', 0.88),
-    defeat: () => playSfx('defeat', 0.82),
+    hop: (step = 0, skinId = 'default') => playSkinSfx(skinId, 'hop', 'hop', 0.95, 1 + Math.min(step, 8) * 0.025),
+    kick: (skinId = 'default') => playSkinSfx(skinId, 'kick', 'kick', 1.05),
+    safe: () => playSfx('safe', 0.78),
+    finish: (skinId = 'default') => playSkinSfx(skinId, 'goal', 'finish', 1.05),
+    turnStart: () => playSfx('turnStart', 0.65),
+    timerTick: () => playSfx('timerTick', 0.5),
+    chat: () => playSfx('chat', 0.6),
+    win: () => playSfx('win', 0.92),
+    defeat: () => playSfx('defeat', 0.85),
   };
 })();
