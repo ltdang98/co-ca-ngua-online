@@ -1,17 +1,18 @@
 const PLAYER_SLOTS = [
-  { slot: 0, color: '#E44D4D', light: '#FDE0E0', dark: '#A62525', label: 'Đỏ',      avatar: 'avatar_05_girl_twintails',   horseImg: '/assets/horses/horse_red.png' },
-  { slot: 1, color: '#F97316', light: '#FFEDD5', dark: '#9A3412', label: 'Cam',     avatar: 'avatar_09_girl_orange_buns', horseImg: '/assets/horses/horse_orange.png' },
-  { slot: 2, color: '#F5C22E', light: '#FFF5CC', dark: '#B37D00', label: 'Vàng',    avatar: 'avatar_07_girl_yellow_bow',  horseImg: '/assets/horses/horse_yellow.png' },
-  { slot: 3, color: '#43A854', light: '#DCF5DF', dark: '#206B2E', label: 'Xanh Lá', avatar: 'avatar_06_boy_bandana',      horseImg: '/assets/horses/horse_green.png' },
-  { slot: 4, color: '#06B6D4', light: '#CFFAFE', dark: '#155E75', label: 'Ngọc',    avatar: 'avatar_10_girl_teal_beanie', horseImg: '/assets/horses/horse_teal.png' },
-  { slot: 5, color: '#4493E6', light: '#DCEEFF', dark: '#2260A8', label: 'Dương',   avatar: 'avatar_03_boy_cap',          horseImg: '/assets/horses/horse_blue.png' },
-  { slot: 6, color: '#8B5CF6', light: '#EDE9FE', dark: '#5B21B6', label: 'Tím',     avatar: 'avatar_08_boy_purple_beanie',horseImg: '/assets/horses/horse_purple.png' },
-  { slot: 7, color: '#EC4899', light: '#FCE7F3', dark: '#9D174D', label: 'Hồng',    avatar: 'avatar_11_girl_pink_bob',    horseImg: '/assets/horses/horse_pink.png' },
+  { slot: 0, color: '#D62828', light: '#FDE0E0', dark: '#9E1B1B', label: 'Đỏ',      avatar: 'avatar_1_boy_red',           horseImg: '/assets/tet/pieces/horse_red_idle.png',    tetColor: 'red' },
+  { slot: 1, color: '#F97316', light: '#FFEDD5', dark: '#9A3412', label: 'Cam',     avatar: 'avatar_09_girl_orange_buns', horseImg: '/assets/horses/horse_orange.png',          tetColor: null },
+  { slot: 2, color: '#F4B942', light: '#FFF5CC', dark: '#C6861A', label: 'Vàng',    avatar: 'avatar_2_girl_yellow',       horseImg: '/assets/tet/pieces/horse_yellow_idle.png', tetColor: 'yellow' },
+  { slot: 3, color: '#1B6B45', light: '#DCF5DF', dark: '#10472D', label: 'Xanh Lá', avatar: 'avatar_4_girl_green',        horseImg: '/assets/tet/pieces/horse_green_idle.png',  tetColor: 'green' },
+  { slot: 4, color: '#06B6D4', light: '#CFFAFE', dark: '#155E75', label: 'Ngọc',    avatar: 'avatar_10_girl_teal_beanie', horseImg: '/assets/horses/horse_teal.png',            tetColor: null },
+  { slot: 5, color: '#2E74B5', light: '#DCEEFF', dark: '#1E4E7E', label: 'Dương',   avatar: 'avatar_3_boy_blue',          horseImg: '/assets/tet/pieces/horse_blue_idle.png',   tetColor: 'blue' },
+  { slot: 6, color: '#8B5CF6', light: '#EDE9FE', dark: '#5B21B6', label: 'Tím',     avatar: 'avatar_08_boy_purple_beanie',horseImg: '/assets/horses/horse_purple.png',          tetColor: null },
+  { slot: 7, color: '#EC4899', light: '#FCE7F3', dark: '#9D174D', label: 'Hồng',    avatar: 'avatar_11_girl_pink_bob',    horseImg: '/assets/horses/horse_pink.png',            tetColor: null },
 ];
 
-const CLASSIC4_SLOT_MAP = [0, 5, 2, 3]; // Đỏ (TL), Xanh Dương (TR), Vàng (BR), Xanh Lá (BL) — khớp board_tilted_4p.png
-const CLASSIC4_START_OFFSETS = [0, 12, 24, 35];
-const CLASSIC4_SAFE_TILES = new Set([5, 17, 29, 40]);
+// Bàn cờ chuẩn Việt Nam 15×15: 56 ô đường chạy ngoài (14 ô mỗi góc) + 6 bậc chuồng (1..6)
+const CLASSIC4_SLOT_MAP = [0, 5, 2, 3]; // Đỏ (TL), Xanh Dương (TR), Vàng (BR), Xanh Lá (BL)
+const CLASSIC4_START_OFFSETS = [0, 14, 28, 42];
+const CLASSIC4_SAFE_TILES = new Set([8, 22, 36, 50]);
 
 const OCTAGON8_START_OFFSETS = [0, 7, 14, 21, 28, 35, 42, 49];
 const OCTAGON8_SAFE_TILES = new Set([3, 10, 17, 24, 31, 38, 45, 52]);
@@ -31,8 +32,8 @@ function getBoardConfig(settings) {
   const isClassic4 = settings.maxPlayers <= 4;
   return {
     mode: isClassic4 ? 'classic4' : 'octagon8',
-    trackLen: isClassic4 ? 46 : 56,
-    homeSteps: 5,
+    trackLen: 56,
+    homeSteps: isClassic4 ? 6 : 5,
     startOffsets: isClassic4 ? CLASSIC4_START_OFFSETS : OCTAGON8_START_OFFSETS,
     safeTiles: isClassic4 ? CLASSIC4_SAFE_TILES : OCTAGON8_SAFE_TILES,
   };
@@ -241,10 +242,10 @@ function hasOwnHorseAtProgress(player, progress) {
 }
 
 function getStairDisplayNumber(cfg, progress) {
-  // On 4-player board: stairs are labeled 2, 3, 4, 5, 6 (progress = trackLen + 0..4)
-  // On 8-player board: stairs are labeled 1, 2, 3, 4, 5 (progress = trackLen + 0..4)
+  // Bàn 4P chuẩn VN: 6 bậc chuồng đánh số 1, 2, 3, 4, 5, 6 (progress = trackLen + 0..5)
+  // Bàn 8P bát giác: 5 bậc chuồng đánh số 1, 2, 3, 4, 5 (progress = trackLen + 0..4)
   const stepIdx = progress - cfg.trackLen; // 0..homeSteps-1
-  return cfg.mode === 'classic4' ? stepIdx + 2 : stepIdx + 1;
+  return stepIdx + 1;
 }
 
 function getMinWinProgress(room) {
@@ -319,16 +320,10 @@ function computeValidMoves(room, player, dice) {
 
       let chosenTarget = null;
       for (const val of candidates) {
-        // Bàn 4P: bậc chuồng là 2,3,4,5,6 (1 -> lên bậc 2; 2..6 -> lên đúng bậc 2..6)
-        // Bàn 8P: bậc chuồng là 1,2,3,4,5 (1..5 -> lên đúng bậc 1..5; 6 -> lên đỉnh 5)
-        let targetProg;
-        if (cfg.mode === 'classic4') {
-          const clamped = Math.max(2, Math.min(6, val));
-          targetProg = cfg.trackLen + (clamped - 2);
-        } else {
-          const clamped = Math.max(1, Math.min(cfg.homeSteps, val));
-          targetProg = cfg.trackLen + (clamped - 1);
-        }
+        // Bàn 4P chuẩn: 6 bậc chuồng 1..6 (đổ 1..6 lên đúng bậc 1..6)
+        // Bàn 8P: 5 bậc chuồng 1..5 (đổ 1..5 lên đúng bậc 1..5; 6 -> lên đỉnh 5)
+        const clamped = Math.max(1, Math.min(cfg.homeSteps, val));
+        const targetProg = cfg.trackLen + (clamped - 1);
         if (targetProg <= maxStairProgress && isStairPathClear(player, doorProgress, targetProg)) {
           chosenTarget = targetProg;
           break;

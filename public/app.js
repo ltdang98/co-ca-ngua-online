@@ -3,38 +3,53 @@
   const svgNS = 'http://www.w3.org/2000/svg';
   const Art = window.ChibiArt;
 
-  // Pixel-calibrated exact [left%, top%] centers for every tile on board_tilted_4p.png (1024x697, 46 outer tiles)
-  const TRACK_3D_4P_PCTS = [
-    // Q0: Red XP (0) -> Blue Door '1' (11) [12 tiles]
-    [12.78, 36.60], [18.72, 36.59], [24.66, 36.59], [30.59, 36.59], [36.55, 36.59], [42.84, 36.53],
-    [43.07, 29.43], [43.22, 23.17], [43.36, 17.12], [43.48, 11.19], [43.60, 5.53],  [49.91, 5.58],
-    // Q1: Blue XP (12) -> Yellow Door '1' (23) [12 tiles]
-    [56.22, 5.62],  [56.38, 11.20], [56.52, 17.14], [56.66, 23.18], [56.81, 29.43], [57.04, 36.52],
-    [63.34, 36.59], [69.30, 36.58], [75.24, 36.59], [81.17, 36.58], [87.08, 36.59], [88.06, 45.10],
-    // Q2: Yellow XP (24) -> Green Door '1' (34) [11 tiles]
-    [89.04, 53.61], [82.89, 53.39], [76.66, 53.39], [70.38, 53.39], [64.11, 53.39], [57.45, 53.46],
-    [57.59, 61.92], [57.83, 70.69], [58.05, 79.87], [58.29, 89.27], [49.95, 89.29],
-    // Q3: Green XP (35) -> Red Door '1' (45) [11 tiles]
-    [41.60, 89.31], [41.83, 79.87], [42.06, 70.69], [42.30, 61.93], [42.44, 53.41],
-    [35.81, 53.39], [29.53, 53.39], [23.27, 53.39], [17.03, 53.39], [10.82, 53.39], [11.80, 45.00],
+  // ==================== STANDARD 15×15 VIETNAMESE CỜ CÁ NGỰA BOARD (56 OUTER TILES + 6 STAIRS) ====================
+  // Exact [row, col] in 15×15 grid (r = 0..14, c = 0..14). Clockwise: Red(TL) -> Blue(TR) -> Yellow(BR) -> Green(BL)
+  const CLASSIC_56_TRACK = [
+    // Q0: Red Start (0) -> Blue Door (13) [14 tiles]
+    [6, 0], [6, 1], [6, 2], [6, 3], [6, 4], [6, 5], [6, 6],
+    [5, 6], [4, 6], [3, 6], [2, 6], [1, 6], [0, 6], [0, 7],
+    // Q1: Blue Start (14) -> Yellow Door (27) [14 tiles]
+    [0, 8], [1, 8], [2, 8], [3, 8], [4, 8], [5, 8], [6, 8],
+    [6, 9], [6, 10], [6, 11], [6, 12], [6, 13], [6, 14], [7, 14],
+    // Q2: Yellow Start (28) -> Green Door (41) [14 tiles]
+    [8, 14], [8, 13], [8, 12], [8, 11], [8, 10], [8, 9], [8, 8],
+    [9, 8], [10, 8], [11, 8], [12, 8], [13, 8], [14, 8], [14, 7],
+    // Q3: Green Start (42) -> Red Door (55) [14 tiles]
+    [14, 6], [13, 6], [12, 6], [11, 6], [10, 6], [9, 6], [8, 6],
+    [8, 5], [8, 4], [8, 3], [8, 2], [8, 1], [8, 0], [7, 0],
   ];
 
-  // 4 colored stairs (steps 2, 3, 4, 5, 6) — pixel-calibrated dead-center!
-  const STAIRS_3D_4P_PCTS = [
-    [[17.84, 44.80], [23.96, 44.82], [30.05, 44.81], [36.15, 44.84], [42.29, 44.85]], // Slot 0: Red (TL)
-    [[49.94, 11.30], [49.94, 17.12], [49.93, 23.20], [49.95, 29.43], [49.93, 35.90]], // Slot 1: Blue (TR)
-    [[82.00, 44.87], [75.92, 44.84], [69.83, 44.86], [63.72, 44.88], [57.60, 44.87]], // Slot 2: Yellow (BR)
-    [[49.94, 81.67], [49.93, 74.52], [49.91, 67.60], [49.93, 60.85], [49.93, 54.34]], // Slot 3: Green (BL)
+  // 4 colored numbered home stairs (1, 2, 3, 4, 5, 6) in [row, col]
+  const CLASSIC_6_STAIRS = [
+    [[7, 1], [7, 2], [7, 3], [7, 4], [7, 5], [7, 6]],       // Slot 0: Red (TL -> right)
+    [[1, 7], [2, 7], [3, 7], [4, 7], [5, 7], [6, 7]],       // Slot 1: Blue (TR -> down)
+    [[7, 13], [7, 12], [7, 11], [7, 10], [7, 9], [7, 8]],   // Slot 2: Yellow (BR -> left)
+    [[13, 7], [12, 7], [11, 7], [10, 7], [9, 7], [8, 7]],   // Slot 3: Green (BL -> up)
   ];
 
-  // 16 circular home slots — pixel-calibrated dead-center!
-  const HOME_SLOTS_3D_4P = [
-    [[23.4, 13.8], [32.8, 13.8], [22.2, 23.6], [32.2, 23.6]], // Slot 0: Red (TL)
-    [[67.2, 13.8], [76.6, 13.8], [67.8, 23.6], [77.8, 23.6]], // Slot 1: Blue (TR)
-    [[70.2, 69.8], [81.2, 69.8], [71.4, 83.2], [82.8, 83.2]], // Slot 2: Yellow (BR)
-    [[18.8, 69.8], [29.8, 69.8], [17.2, 83.2], [28.6, 83.2]], // Slot 3: Green (BL)
+  // Exact dead-center % of the 4 hoa mai medallions inside each 6×6 corner stable (40%×40% of 15×15 grid)
+  const TET_STABLE_ORIGINS = [
+    { left: 0, top: 0, color: 'red' },      // Slot 0: Top-Left
+    { left: 60, top: 0, color: 'blue' },    // Slot 1: Top-Right
+    { left: 60, top: 60, color: 'yellow' }, // Slot 2: Bottom-Right
+    { left: 0, top: 60, color: 'green' },   // Slot 3: Bottom-Left
   ];
-  const CENTER_3D_4P = { left: 49.94, top: 44.86 };
+  const STABLE_MEDALLION_REL = [
+    [0.275, 0.51],
+    [0.725, 0.51],
+    [0.275, 0.75],
+    [0.725, 0.75],
+  ];
+
+  function cellToPct(row, col) {
+    return {
+      left: ((col + 0.5) / 15) * 100,
+      top: ((row + 0.5) / 15) * 100,
+    };
+  }
+
+  let lastTetGridSig = '';
 
   // Persistent Player Identity
   let playerId = localStorage.getItem('ccn_playerId');
@@ -43,7 +58,7 @@
     localStorage.setItem('ccn_playerId', playerId);
   }
   const avatarKeys = Art.AVATARS.map((a) => a.key);
-  let selectedAvatar = localStorage.getItem('ccn_chibi_avatar_v3');
+  let selectedAvatar = localStorage.getItem('ccn_tet_avatar_v1');
   if (!avatarKeys.includes(selectedAvatar)) selectedAvatar = avatarKeys[0];
 
   let currentRoom = null; // Latest authoritative state from server
@@ -153,18 +168,23 @@
     screenGame.classList.toggle('hidden', name !== 'game');
     btnLeave.classList.toggle('hidden', name === 'home');
     document.getElementById('main-topbar').classList.toggle('hidden', name === 'game');
+    document.body.classList.toggle('in-room', name !== 'home');
   }
 
-  // ==================== 3D DICE WITH REAL PNG FACES ====================
-  const DICE_IMGS = [1, 2, 3, 4, 5, 6].map((n) => {
-    const img = new Image();
-    img.src = `/assets/dice/dice_${n}.png`;
-    return img.src;
+  // ==================== TẾT DICE WITH REAL PNG FACES & ROLL FRAMES ====================
+  [1, 2, 3, 4, 5, 6].forEach((n) => {
+    const a = new Image();
+    a.src = `/assets/tet/dice/dice_${n}.png`;
+    const b = new Image();
+    b.src = `/assets/tet/dice/dice_roll_${n}.png`;
   });
 
-  function renderDice3D(el, val) {
+  function renderDice3D(el, val, isRollingFrame = false) {
     const face = Math.max(1, Math.min(6, Number(val) || 1));
-    el.innerHTML = `<img src="/assets/dice/dice_${face}.png" alt="Xúc xắc ${face}" />`;
+    const src = isRollingFrame
+      ? `/assets/tet/dice/dice_roll_${face}.png`
+      : `/assets/tet/dice/dice_${face}.png`;
+    el.innerHTML = `<img src="${src}" alt="Xúc xắc ${face}" />`;
   }
   renderDice3D(document.getElementById('die-1'), 6);
   renderDice3D(document.getElementById('die-2'), 1);
@@ -180,7 +200,7 @@
     wrap.querySelectorAll('.avatar-opt').forEach((btn) => {
       btn.addEventListener('click', () => {
         selectedAvatar = btn.dataset.av;
-        localStorage.setItem('ccn_chibi_avatar_v3', selectedAvatar);
+        localStorage.setItem('ccn_tet_avatar_v1', selectedAvatar);
         renderAvatarPicker();
       });
     });
@@ -427,30 +447,112 @@
     return gridToXY(gx, gy);
   }
 
-  // ==================== CHIBI PICNIC 3D BOARD RENDER ====================
+  // ==================== STANDARD 15×15 TẾT BOARD RENDER (56 TILES + 6 STAIRS) ====================
   function getHorse3D4PCoords(room, player, horse, forcedProgress = null) {
     const cfg = room.boardConfig;
     const goalProgress = cfg.trackLen + cfg.homeSteps;
     const prog = forcedProgress !== null ? forcedProgress : getEffectiveProgress(player, horse);
     if (prog === -1) {
-      const [left, top] = HOME_SLOTS_3D_4P[player.slot][horse.id % 4];
-      return { left, top };
+      const origin = TET_STABLE_ORIGINS[player.slot % 4];
+      const [rx, ry] = STABLE_MEDALLION_REL[horse.id % 4];
+      return {
+        left: origin.left + rx * 40,
+        top: origin.top + ry * 40,
+      };
     }
     if (prog >= goalProgress) {
       const angle = ((player.slot * 4 + horse.id) / 16) * Math.PI * 2;
-      return { left: CENTER_3D_4P.left + Math.cos(angle) * 2.6, top: CENTER_3D_4P.top + Math.sin(angle) * 2.2 };
+      return { left: 50 + Math.cos(angle) * 2.4, top: 50 + Math.sin(angle) * 2.4 };
     }
     if (prog >= cfg.trackLen) {
-      const stepIdx = prog - cfg.trackLen;
-      const [left, top] = STAIRS_3D_4P_PCTS[player.slot][Math.min(stepIdx, 4)];
-      return { left, top };
+      const stepIdx = Math.min(prog - cfg.trackLen, 5);
+      const [r, c] = CLASSIC_6_STAIRS[player.slot % 4][stepIdx];
+      return cellToPct(r, c);
     }
     const globalTile = (cfg.startOffsets[player.slot] + prog) % cfg.trackLen;
-    const [left, top] = TRACK_3D_4P_PCTS[globalTile];
-    return { left, top };
+    const [r, c] = CLASSIC_56_TRACK[globalTile];
+    return cellToPct(r, c);
+  }
+
+  function renderTetBoardBase(room) {
+    const grid = document.getElementById('tet-board-grid');
+    if (!grid) return;
+    const activePlayer = room.players[room.turnIndex];
+    const activeSlot = activePlayer ? activePlayer.slot : -1;
+    const sig = `${room.settings.safeZones ? 'S1' : 'S0'}_${activeSlot}`;
+    if (lastTetGridSig === sig && grid.childElementCount > 0) return;
+    lastTetGridSig = sig;
+
+    const safeSet = new Set(room.boardConfig.safeTiles || []);
+    const startTileMap = {
+      0: 'red',
+      14: 'blue',
+      28: 'yellow',
+      42: 'green',
+    };
+    const doorTileMap = {
+      55: 'red',
+      13: 'blue',
+      27: 'yellow',
+      41: 'green',
+    };
+
+    const parts = [];
+
+    // 1. 4 Corner Stables (each 6×6 cells = 40% × 40%)
+    TET_STABLE_ORIGINS.forEach((st, slot) => {
+      const isActive = slot === activeSlot;
+      parts.push(`
+        <div class="tet-stable ${isActive ? 'active-stable' : ''}" style="left:${st.left}%;top:${st.top}%;">
+          <img src="/assets/tet/board/stable_${st.color}.png" alt="Chuồng ${st.color}" />
+        </div>
+      `);
+    });
+
+    // 2. 56 Outer Track Tiles (exact 15×15 grid cells)
+    const cellPct = 100 / 15;
+    CLASSIC_56_TRACK.forEach(([r, c], idx) => {
+      let src = '/assets/tet/board/tile_normal.png';
+      let extraClass = '';
+      if (startTileMap[idx]) {
+        src = `/assets/tet/board/tile_start_${startTileMap[idx]}.png`;
+        extraClass = 'tile-start';
+      } else if (doorTileMap[idx]) {
+        src = `/assets/tet/board/tile_goal_${doorTileMap[idx]}.png`;
+        extraClass = 'tile-door';
+      } else if (room.settings.safeZones && safeSet.has(idx)) {
+        src = '/assets/tet/board/tile_safe_mai.png';
+        extraClass = 'tile-safe';
+      }
+      parts.push(`
+        <img class="tet-tile ${extraClass}" src="${src}" alt="Ô ${idx + 1}"
+          style="left:${(c * cellPct).toFixed(4)}%;top:${(r * cellPct).toFixed(4)}%;width:${cellPct.toFixed(4)}%;height:${cellPct.toFixed(4)}%;" />
+      `);
+    });
+
+    // 3. 24 Numbered Home Stair Tiles (6 per color: 1..6)
+    const stairColors = ['red', 'blue', 'yellow', 'green'];
+    CLASSIC_6_STAIRS.forEach((cells, slot) => {
+      const color = stairColors[slot];
+      cells.forEach(([r, c], sIdx) => {
+        const num = sIdx + 1;
+        parts.push(`
+          <img class="tet-tile tile-home" src="/assets/tet/board/tile_home_${color}_${num}.png" alt="Bậc ${num}"
+            style="left:${(c * cellPct).toFixed(4)}%;top:${(r * cellPct).toFixed(4)}%;width:${cellPct.toFixed(4)}%;height:${cellPct.toFixed(4)}%;" />
+        `);
+      });
+    });
+
+    // 4. Center Trống Đồng at (7, 7)
+    parts.push(`
+      <img class="tet-center-drum" src="/assets/tet/board/board_center_drum.png" alt="Trống đồng trung tâm" />
+    `);
+
+    grid.innerHTML = parts.join('');
   }
 
   function renderBoard3D4P(room) {
+    renderTetBoardBase(room);
     const layer = document.getElementById('pieces-layer-3d');
     if (!layer) return;
     layer.innerHTML = '';
@@ -461,7 +563,7 @@
       room.validMoves.forEach((m) => selectableMap.set(m.horseId, m));
     }
 
-    // Draw target destination dots for playable horses
+    // Draw Tết hoa mai target destination indicators for playable horses
     if (isMyMovePhase) {
       const me = room.players.find((p) => p.id === playerId);
       if (me) {
@@ -471,6 +573,7 @@
           dot.className = 'move-target-dot';
           dot.style.left = `${dest.left}%`;
           dot.style.top = `${dest.top}%`;
+          dot.innerHTML = '<img src="/assets/tet/board/vfx_target_mai.png" alt="Ô đích" />';
           layer.appendChild(dot);
         });
       }
@@ -495,28 +598,29 @@
       let ox = 0, oy = 0;
       if (totalAtKey > 1) {
         const angle = (stackIdx / totalAtKey) * Math.PI * 2;
-        ox = Math.cos(angle) * 1.6;
-        oy = Math.sin(angle) * 1.4;
+        ox = Math.cos(angle) * 1.3;
+        oy = Math.sin(angle) * 1.3;
       }
 
       const token = document.createElement('div');
       token.className = 'piece-token-3d';
-      if (isHorseMidHop(player, horse)) {
+      const midHop = isHorseMidHop(player, horse);
+      if (midHop) {
         token.classList.add('hopping');
       }
 
-      // Perspective depth scaling: horses closer to bottom look bigger!
-      const depthScale = 0.88 + 0.30 * (coords.top / 100);
-      token.style.width = `${(10.6 * depthScale).toFixed(2)}%`;
-      token.style.height = `${(13.8 * depthScale).toFixed(2)}%`;
+      const prog = getEffectiveProgress(player, horse);
+      const isInStable = prog === -1;
+      const sizePct = isInStable ? 8.8 : 8.2;
+      token.style.width = `${sizePct}%`;
+      token.style.height = `${sizePct}%`;
       token.style.left = `${coords.left + ox}%`;
       token.style.top = `${coords.top + oy}%`;
 
-      const prog = getEffectiveProgress(player, horse);
       const isSelectable = player.id === playerId && selectableMap.has(horse.id);
       const minWinProg = room.boardConfig.trackLen + room.boardConfig.homeSteps - room.settings.horsesPerPlayer;
       const isFinished = prog >= minWinProg;
-      token.style.zIndex = Math.round(coords.top) + (isSelectable ? 60 : 10);
+      token.style.zIndex = Math.round(coords.top) + (isSelectable ? 60 : 12);
 
       if (isSelectable) {
         token.classList.add('selectable');
@@ -528,9 +632,17 @@
         });
       }
 
+      // Animated Tết horse sprite state: cycle move_1..move_3 while hopping!
+      let spriteState = 'idle';
+      if (activeHopAnim && activeHopAnim.playerId === player.id && activeHopAnim.horseId === horse.id) {
+        const frameIdx = (activeHopAnim.hopFrame || 0) % 3;
+        spriteState = midHop ? `move_${frameIdx + 1}` : 'move_3';
+      }
+
       token.innerHTML = `
+        ${isSelectable ? '<img class="piece-highlight-mai" src="/assets/tet/board/vfx_highlight_mai.png" alt="" />' : ''}
         ${isFinished ? '<span class="piece-crown-3d">👑</span>' : ''}
-        <img src="${Art.getHorseImgSrc(player)}" alt="Ngựa" />
+        <img class="piece-horse-img" src="${Art.getHorseImgSrc(player, spriteState)}" alt="Ngựa" />
       `;
       layer.appendChild(token);
     }
@@ -950,16 +1062,16 @@
 
     const delays = [65, 70, 75, 85, 95, 110, 130, 155, 190];
     for (let i = 0; i < delays.length; i++) {
-      renderDice3D(d1, Math.floor(Math.random() * 6) + 1);
-      if (dice.length > 1) renderDice3D(d2, Math.floor(Math.random() * 6) + 1);
+      renderDice3D(d1, (i % 6) + 1, true);
+      if (dice.length > 1) renderDice3D(d2, ((i + 3) % 6) + 1, true);
       if (i === 4) window.SFX.dice();
       await new Promise((r) => setTimeout(r, delays[i]));
     }
 
     d1.classList.remove('rolling');
     d2.classList.remove('rolling');
-    renderDice3D(d1, dice[0] || 6);
-    if (dice.length > 1) renderDice3D(d2, dice[1] || 1);
+    renderDice3D(d1, dice[0] || 6, false);
+    if (dice.length > 1) renderDice3D(d2, dice[1] || 1, false);
 
     const isBonus = dice.length === 1
       ? (dice[0] === 1 || dice[0] === 6)
@@ -1010,12 +1122,14 @@
       horseId: res.horseId,
       currentProgress: res.fromProgress,
       isMidHop: false,
+      hopFrame: 0,
     };
 
     for (let i = 0; i < steps.length; i++) {
       if (!displayRoom) break;
       activeHopAnim.currentProgress = steps[i];
       activeHopAnim.isMidHop = true;
+      activeHopAnim.hopFrame = i;
       window.SFX.hop(i);
       renderBoard(displayRoom);
       await new Promise((r) => setTimeout(r, 110));
