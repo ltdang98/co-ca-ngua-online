@@ -605,7 +605,8 @@ body::before {
 
 /* Exact 3D Perspective Tilted 4-Player Board Artwork (1024 x 697 — strict 1:1 lock with zero letterboxing!) */
 .board-frame.mode-3d-4p {
-  width: min(96dvh, calc(100vw - 300px), 920px);
+  width: min(96dvh, calc(100vw - 268px));
+  max-width: none;
   height: auto;
   aspect-ratio: 1 / 1;
   background: transparent;
@@ -621,13 +622,20 @@ body::before {
   width: 100%;
   height: 100%;
   user-select: none;
-  filter: drop-shadow(0 16px 28px rgba(34, 12, 6, 0.55));
+  border-radius: 18px;
+  border: 7px solid #B81D24;
+  box-shadow:
+    inset 0 0 0 3px #F5C451,
+    0 0 0 3px #F5C451,
+    0 0 0 6px #4A2511,
+    0 18px 34px rgba(34, 12, 6, 0.58);
+  background: #FFF6E3;
 }
 
 .tet-parchment-clip {
   position: absolute;
-  inset: 15.6%;
-  border-radius: 12px;
+  inset: 0;
+  border-radius: 11px;
   overflow: hidden;
   z-index: 1;
   pointer-events: none;
@@ -636,27 +644,31 @@ body::before {
 
 .tet-board-bg {
   position: absolute;
-  left: -7%;
-  top: -7%;
-  width: 114%;
-  height: 114%;
+  left: -8%;
+  top: -8%;
+  width: 116%;
+  height: 116%;
   object-fit: cover;
   pointer-events: none;
 }
 
-.tet-board-frame {
+.tet-corner {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: fill;
+  width: 9.5%;
+  height: 9.5%;
+  object-fit: contain;
   pointer-events: none;
-  z-index: 8;
+  z-index: 12;
+  filter: drop-shadow(0 2px 4px rgba(58, 28, 13, 0.4));
 }
+.tet-corner-tl { top: -1.8%; left: -1.8%; }
+.tet-corner-tr { top: -1.8%; right: -1.8%; }
+.tet-corner-bl { bottom: -1.8%; left: -1.8%; }
+.tet-corner-br { bottom: -1.8%; right: -1.8%; }
 
 .tet-grid-wrap {
   position: absolute;
-  inset: 18.2%;
+  inset: 2.2%;
   z-index: 10;
 }
 
@@ -1474,13 +1486,22 @@ body::before {
     transform: perspective(900px) rotateX(15deg);
   }
   .board-frame.mode-3d-4p {
-    width: min(95dvh, calc(100vw - 268px));
+    width: min(96dvh, calc(100vw - 262px));
     height: auto;
     aspect-ratio: 1 / 1;
     padding: 0;
     border: none;
     box-shadow: none;
     transform: none;
+  }
+  .board-3d-4p {
+    border-width: 4px;
+    border-radius: 12px;
+    box-shadow:
+      inset 0 0 0 2px #F5C451,
+      0 0 0 2px #F5C451,
+      0 0 0 4px #4A2511,
+      0 10px 20px rgba(34, 12, 6, 0.5);
   }
   .board-stage {
     border-width: 2px;
