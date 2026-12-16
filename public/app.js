@@ -824,7 +824,8 @@
         spriteState = midHop ? `move_${frameIdx + 1}` : 'move_3';
       }
 
-      const horseSkin = horse.skin || player.horseSkins?.[horse.id] || 'default';
+      const localFallback = player.id === playerId ? selectedHorseSkins[horse.id] : 'default';
+      const horseSkin = horse.skin || player.horseSkins?.[horse.id] || localFallback || 'default';
       token.innerHTML = `
         ${isSelectable ? '<img class="piece-highlight-mai" src="/assets/tet/board/vfx_highlight_mai.png" alt="" />' : ''}
         <img class="piece-horse-img" src="${Art.getHorseImgSrc(player, spriteState, horseSkin)}" alt="Ngựa" />
@@ -1119,7 +1120,8 @@
       }
 
       // Render large crisp PNG Horse sprite (with per-horse Greek/Tết skin)
-      const octSkin = horse.skin || player.horseSkins?.[horse.id] || 'default';
+      const localOctFallback = player.id === playerId ? selectedHorseSkins[horse.id] : 'default';
+      const octSkin = horse.skin || player.horseSkins?.[horse.id] || localOctFallback || 'default';
       svgEl('image', {
         href: Art.getHorseImgSrc(player, midHop ? 'hopping' : 'idle', octSkin),
         x: -size / 2,
@@ -1477,7 +1479,8 @@
       ? (displayRoom || currentRoom)?.players?.find((p) => p.id === firstVictim.victimId)
       : null;
     const victimHorse = victimPlayer?.horses?.find((h) => h.id === firstVictim?.horseId);
-    const victimSkin = victimHorse?.skin || victimPlayer?.horseSkins?.[firstVictim?.horseId] || 'default';
+    const localKickFallback = victimPlayer?.id === playerId ? selectedHorseSkins[firstVictim?.horseId] : 'default';
+    const victimSkin = victimHorse?.skin || victimPlayer?.horseSkins?.[firstVictim?.horseId] || localKickFallback || 'default';
     const kickedImgSrc = victimPlayer
       ? Art.getHorseImgSrc(victimPlayer, 'kicked', victimSkin)
       : '/assets/tet/pieces/horse_red_kicked.png';
