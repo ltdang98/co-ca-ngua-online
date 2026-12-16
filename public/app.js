@@ -574,6 +574,12 @@
           dot.style.left = `${dest.left}%`;
           dot.style.top = `${dest.top}%`;
           dot.innerHTML = '<img src="/assets/tet/board/vfx_target_mai.png" alt="Ô đích" />';
+          dot.addEventListener('click', () => {
+            if (isAnimBusy || activeHopAnim) return;
+            socket.emit('game:move', { roomCode: room.code, playerId, horseId: m.horseId }, (res) => {
+              if (!res?.ok) showToast(res?.error || 'Không đi được quân này');
+            });
+          });
           layer.appendChild(dot);
         });
       }

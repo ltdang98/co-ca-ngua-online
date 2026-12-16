@@ -615,6 +615,7 @@ body::before {
   padding: 0;
   border-radius: 0;
   transform: none;
+  transform-style: flat;
 }
 
 .board-3d-4p {
@@ -932,8 +933,9 @@ body::before {
   width: 7.4%;
   height: 7.4%;
   transform: translate(-50%, -50%);
-  z-index: 12;
-  pointer-events: none;
+  z-index: 16;
+  pointer-events: auto;
+  cursor: pointer;
   animation: pulseTargetDot 0.9s infinite;
 }
 
