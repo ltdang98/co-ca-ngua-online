@@ -633,7 +633,7 @@ body::before {
     0 14px 0 #4A2511,
     0 24px 38px rgba(24, 8, 4, 0.58);
   background: #FFF6E3;
-  transform: perspective(1100px) rotateX(24deg) translateY(-4.5%);
+  transform: perspective(950px) rotateX(24deg) translateY(-4.5%);
   transform-origin: center center;
 }
 
@@ -699,12 +699,6 @@ body::before {
   object-fit: contain;
   display: block;
 }
-
-/* Bù góc nghiêng phối cảnh để 4 chuồng ngựa thẳng đứng tự nhiên trên mặt bàn 3D nghiêng */
-.tet-stable-red img    { transform: skewX(4.5deg); }
-.tet-stable-blue img   { transform: skewX(-4.5deg); }
-.tet-stable-green img  { transform: skewX(6.2deg); }
-.tet-stable-yellow img { transform: skewX(-6.2deg); }
 
 .tet-stable.active-stable {
   filter: drop-shadow(0 0 10px rgba(255, 224, 102, 0.95));

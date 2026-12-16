@@ -617,7 +617,10 @@
 
       const prog = getEffectiveProgress(player, horse);
       const isInStable = prog === -1;
-      const sizePct = isInStable ? 8.8 : 8.2;
+      const baseSize = isInStable ? 8.6 : 8.0;
+      // Phối cảnh 3D: quân càng gần phía dưới (trước mặt) càng to hơn
+      const depthScale = 0.93 + 0.15 * (coords.top / 100);
+      const sizePct = +(baseSize * depthScale).toFixed(2);
       token.style.width = `${sizePct}%`;
       token.style.height = `${sizePct}%`;
       token.style.left = `${coords.left + ox}%`;
