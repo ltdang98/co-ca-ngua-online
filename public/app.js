@@ -766,7 +766,9 @@
     renderTetBoardBase(room);
     const layer = document.getElementById('pieces-layer-3d');
     if (!layer) return;
-    layer.innerHTML = '';
+
+    // Chỉ xóa các chấm gợi ý ô đích cũ; GIỮ NGUYÊN DOM các quân ngựa để animation spritesheet chạy mượt liên tục không bị reset!
+    layer.querySelectorAll('.move-target-dot').forEach((el) => el.remove());
 
     const isMyMovePhase = !isAnimBusy && !activeHopAnim && room.status === 'playing' && room.currentTurnPlayerId === playerId && room.turnPhase === 'move';
     const selectableMap = new Map();
@@ -809,8 +811,17 @@
       }
     }
 
+    const existingTokens = new Map();
+    layer.querySelectorAll('.piece-token-3d[data-horse-key]').forEach((el) => {
+      existingTokens.set(el.dataset.horseKey, el);
+    });
+    const activeKeys = new Set();
+
     for (const item of list) {
       const { player, horse, coords, stackIdx, key } = item;
+      const horseKey = `${player.id}_${horse.id}`;
+      activeKeys.add(horseKey);
+
       const totalAtKey = posBuckets.get(key);
       let ox = 0, oy = 0;
       if (totalAtKey > 1) {
@@ -819,12 +830,22 @@
         oy = Math.sin(angle) * 1.3;
       }
 
-      const token = document.createElement('div');
-      token.className = 'piece-token-3d';
-      const midHop = isHorseMidHop(player, horse);
-      if (midHop) {
-        token.classList.add('hopping');
+      let token = existingTokens.get(horseKey);
+      if (!token) {
+        token = document.createElement('div');
+        token.className = 'piece-token-3d';
+        token.dataset.horseKey = horseKey;
+        token.addEventListener('click', () => {
+          if (token.dataset.selectable !== '1' || isAnimBusy || activeHopAnim) return;
+          socket.emit('game:move', { roomCode: currentRoom?.code || room.code, playerId, horseId: horse.id }, (res) => {
+            if (!res?.ok) showToast(res?.error || 'Không đi được quân này');
+          });
+        });
+        layer.appendChild(token);
       }
+
+      const midHop = isHorseMidHop(player, horse);
+      token.classList.toggle('hopping', midHop);
 
       const prog = getEffectiveProgress(player, horse);
       const isInStable = prog === -1;
@@ -838,21 +859,11 @@
       token.style.top = `${coords.top + oy}%`;
 
       const isSelectable = player.id === playerId && selectableMap.has(horse.id);
-      const minWinProg = room.boardConfig.trackLen + room.boardConfig.homeSteps - room.settings.horsesPerPlayer;
-      const isFinished = prog >= minWinProg;
       token.style.zIndex = Math.round(coords.top) + (isSelectable ? 60 : 12);
+      token.classList.toggle('selectable', isSelectable);
+      token.dataset.selectable = isSelectable ? '1' : '0';
 
-      if (isSelectable) {
-        token.classList.add('selectable');
-        token.addEventListener('click', () => {
-          if (isAnimBusy || activeHopAnim) return;
-          socket.emit('game:move', { roomCode: room.code, playerId, horseId: horse.id }, (res) => {
-            if (!res?.ok) showToast(res?.error || 'Không đi được quân này');
-          });
-        });
-      }
-
-      // Animated Tết horse sprite state: cycle move_1..move_3 while hopping!
+      // Animated horse sprite state
       let spriteState = 'idle';
       if (activeHopAnim && activeHopAnim.playerId === player.id && activeHopAnim.horseId === horse.id) {
         const frameIdx = (activeHopAnim.hopFrame || 0) % 3;
@@ -866,29 +877,39 @@
       const naturalFacing = (horseSkin === 'default' || horseSkin === 'ares' || horseSkin === 'hades') ? 'right' : 'left';
       const flipX = desiredFacing !== naturalFacing ? -1 : 1;
 
-      let horseVisualHTML = '';
       const isActiveWaitTurn = room.status === 'playing' && room.currentTurnPlayerId === player.id && room.turnPhase === 'roll';
-      const greekSheet = spriteState === 'idle'
-        ? Art.getGreekAnimSheet(player, horseSkin, isSelectable ? 'idle_selected' : (isActiveWaitTurn ? 'idle_wait' : 'idle'))
-        : null;
+      const animType = isSelectable ? 'idle_selected' : (isActiveWaitTurn ? 'idle_wait' : 'idle');
+      const visualSig = `${horseSkin}|${spriteState}|${animType}|${isSelectable ? 1 : 0}|${flipX}`;
 
-      if (greekSheet) {
-        horseVisualHTML = `
-          <div class="horse-sprite-clip" style="transform:scaleX(${flipX});">
-            <img class="horse-sprite-sheet" src="${greekSheet.src}" alt="Ngựa"
-              style="width:${greekSheet.frames * 100}%;animation:sheetPlay ${greekSheet.duration}s steps(${greekSheet.frames}, end) infinite;" />
-          </div>
+      if (token.dataset.visualSig !== visualSig) {
+        token.dataset.visualSig = visualSig;
+        const greekSheet = spriteState === 'idle'
+          ? Art.getGreekAnimSheet(player, horseSkin, animType)
+          : null;
+
+        let horseVisualHTML = '';
+        if (greekSheet) {
+          horseVisualHTML = `
+            <div class="horse-sprite-clip" style="transform:scaleX(${flipX});">
+              <img class="horse-sprite-sheet" src="${greekSheet.src}" alt="Ngựa"
+                style="width:${greekSheet.frames * 100}%;animation:sheetPlay ${greekSheet.duration}s steps(${greekSheet.frames}, end) infinite;" />
+            </div>
+          `;
+        } else {
+          horseVisualHTML = `<img class="piece-horse-img" src="${Art.getHorseImgSrc(player, spriteState, horseSkin)}" alt="Ngựa" style="transform:scaleX(${flipX});" />`;
+        }
+
+        token.innerHTML = `
+          ${isSelectable ? '<img class="piece-highlight-mai" src="/assets/tet/board/vfx_highlight_mai.png" alt="" />' : ''}
+          ${horseVisualHTML}
         `;
-      } else {
-        horseVisualHTML = `<img class="piece-horse-img" src="${Art.getHorseImgSrc(player, spriteState, horseSkin)}" alt="Ngựa" style="transform:scaleX(${flipX});" />`;
       }
-
-      token.innerHTML = `
-        ${isSelectable ? '<img class="piece-highlight-mai" src="/assets/tet/board/vfx_highlight_mai.png" alt="" />' : ''}
-        ${horseVisualHTML}
-      `;
-      layer.appendChild(token);
     }
+
+    // Dọn các quân ngựa không còn thuộc phòng hiện tại (khi đổi phòng / chơi lại)
+    existingTokens.forEach((el, k) => {
+      if (!activeKeys.has(k)) el.remove();
+    });
   }
 
   function renderBoard(room) {
