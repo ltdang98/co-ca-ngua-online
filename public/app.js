@@ -863,27 +863,35 @@
       token.classList.toggle('selectable', isSelectable);
       token.dataset.selectable = isSelectable ? '1' : '0';
 
-      // Animated horse sprite state
-      let spriteState = 'idle';
-      if (activeHopAnim && activeHopAnim.playerId === player.id && activeHopAnim.horseId === horse.id) {
-        const frameIdx = (activeHopAnim.hopFrame || 0) % 3;
-        spriteState = midHop ? `move_${frameIdx + 1}` : 'move_3';
-      }
-
       const localFallback = player.id === playerId ? selectedHorseSkins[horse.id] : 'default';
       const horseSkin = horse.skin || player.horseSkins?.[horse.id] || localFallback || 'default';
+      const isThisHorseHopping = Boolean(activeHopAnim && activeHopAnim.playerId === player.id && activeHopAnim.horseId === horse.id);
+
+      // Animated horse sprite state (Tết default cycles move_1..3; Greek skins use 6-frame hop sheet!)
+      let spriteState = 'idle';
+      if (isThisHorseHopping) {
+        if (horseSkin === 'default') {
+          const frameIdx = (activeHopAnim.hopFrame || 0) % 3;
+          spriteState = midHop ? `move_${frameIdx + 1}` : 'move_3';
+        } else {
+          spriteState = 'hop';
+        }
+      }
+
       const desiredFacing = getHorseDesiredFacing(room, player, horse, prog);
       // Hướng mặt gốc trong file PNG: default, ares, hades nhìn sang phải ('right'); 6 skin Hy Lạp còn lại nhìn sang trái ('left')
       const naturalFacing = (horseSkin === 'default' || horseSkin === 'ares' || horseSkin === 'hades') ? 'right' : 'left';
       const flipX = desiredFacing !== naturalFacing ? -1 : 1;
 
       const isActiveWaitTurn = room.status === 'playing' && room.currentTurnPlayerId === player.id && room.turnPhase === 'roll';
-      const animType = isSelectable ? 'idle_selected' : (isActiveWaitTurn ? 'idle_wait' : 'idle');
+      const animType = isThisHorseHopping
+        ? 'hop'
+        : (isSelectable ? 'idle_selected' : (isActiveWaitTurn ? 'idle_wait' : 'idle'));
       const visualSig = `${horseSkin}|${spriteState}|${animType}|${isSelectable ? 1 : 0}|${flipX}`;
 
       if (token.dataset.visualSig !== visualSig) {
         token.dataset.visualSig = visualSig;
-        const greekSheet = spriteState === 'idle'
+        const greekSheet = (spriteState === 'idle' || spriteState === 'hop')
           ? Art.getGreekAnimSheet(player, horseSkin, animType)
           : null;
 
