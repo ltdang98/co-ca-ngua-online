@@ -862,8 +862,8 @@
       const localFallback = player.id === playerId ? selectedHorseSkins[horse.id] : 'default';
       const horseSkin = horse.skin || player.horseSkins?.[horse.id] || localFallback || 'default';
       const desiredFacing = getHorseDesiredFacing(room, player, horse, prog);
-      // Ngựa Tết mặc định nhìn sang phải ('right'); 8 skin Hy Lạp nhìn sang trái ('left')
-      const naturalFacing = horseSkin === 'default' ? 'right' : 'left';
+      // Hướng mặt gốc trong file PNG: default, ares, hades nhìn sang phải ('right'); 6 skin Hy Lạp còn lại nhìn sang trái ('left')
+      const naturalFacing = (horseSkin === 'default' || horseSkin === 'ares' || horseSkin === 'hades') ? 'right' : 'left';
       const flipX = desiredFacing !== naturalFacing ? -1 : 1;
 
       token.innerHTML = `
