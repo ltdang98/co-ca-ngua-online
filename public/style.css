@@ -626,9 +626,9 @@ body::before {
 
 .tet-board-bg {
   position: absolute;
-  inset: 4.5%;
-  width: 91%;
-  height: 91%;
+  inset: 15%;
+  width: 70%;
+  height: 70%;
   object-fit: fill;
   pointer-events: none;
   z-index: 1;
@@ -646,7 +646,7 @@ body::before {
 
 .tet-grid-wrap {
   position: absolute;
-  inset: 10.6%;
+  inset: 16.8%;
   z-index: 10;
 }
 
