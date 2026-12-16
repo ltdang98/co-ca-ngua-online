@@ -59,6 +59,7 @@ function createRoom(code, hostPlayer) {
     turnSeconds: 20,
     safeZones: false, // Chuẩn truyền thống VN: không có ô bất tử, có thể bật trong Lobby nếu thích
     climbRule: 'step', // 'step' (dịch từng bậc) | 'exact' (đổ đúng số bậc)
+    forceSix: false, // Mod vui / test nhanh: người chơi luôn đổ ra 6
   };
 
   return {
@@ -190,6 +191,9 @@ function updateSettings(room, patch) {
   }
   if (patch.climbRule !== undefined && ['step', 'exact'].includes(patch.climbRule)) {
     room.settings.climbRule = patch.climbRule;
+  }
+  if (patch.forceSix !== undefined) {
+    room.settings.forceSix = Boolean(patch.forceSix);
   }
   return { ok: true };
 }
@@ -500,7 +504,10 @@ function rollDiceForCurrentPlayer(room, playerId) {
   if (!current || current.id !== playerId) return { ok: false, error: 'Chưa tới lượt của bạn.' };
   if (room.turnPhase !== 'roll') return { ok: false, error: 'Bạn đã tung xí ngầu rồi, hãy chọn quân đi.' };
 
-  const dice = Array.from({ length: room.settings.diceCount }, () => Math.floor(Math.random() * 6) + 1);
+  const alwaysSix = Boolean(room.settings.forceSix && !current.isBot);
+  const dice = Array.from({ length: room.settings.diceCount }, () => (
+    alwaysSix ? 6 : Math.floor(Math.random() * 6) + 1
+  ));
   room.lastDice = dice;
   const moves = computeValidMoves(room, current, dice);
   room.validMoves = moves;

@@ -495,6 +495,7 @@
   document.getElementById('set-timer').addEventListener('change', (e) => emitSettings({ turnSeconds: Number(e.target.value) }));
   document.getElementById('set-safe').addEventListener('change', (e) => emitSettings({ safeZones: e.target.checked }));
   document.getElementById('set-climb-rule').addEventListener('change', (e) => emitSettings({ climbRule: e.target.value }));
+  document.getElementById('set-force-six').addEventListener('change', (e) => emitSettings({ forceSix: e.target.checked }));
 
   function renderLobby(room) {
     const isHost = room.hostId === playerId;
@@ -508,7 +509,8 @@
     document.getElementById('set-timer').value = String(room.settings.turnSeconds);
     document.getElementById('set-safe').checked = Boolean(room.settings.safeZones);
     document.getElementById('set-climb-rule').value = room.settings.climbRule || 'step';
-    ['set-max-players', 'set-horses', 'set-dice', 'set-timer', 'set-safe', 'set-climb-rule'].forEach((id) => {
+    document.getElementById('set-force-six').checked = Boolean(room.settings.forceSix);
+    ['set-max-players', 'set-horses', 'set-dice', 'set-timer', 'set-safe', 'set-climb-rule', 'set-force-six'].forEach((id) => {
       document.getElementById(id).disabled = !isHost;
     });
 
