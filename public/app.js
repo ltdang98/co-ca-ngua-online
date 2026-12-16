@@ -81,6 +81,7 @@
 
   // Animation Queue: strictly sequential (Dice Roll -> Fade -> Horse Hop -> Kick -> Next Popup)
   let activeHopAnim = null; // { playerId, horseId, currentProgress, isMidHop }
+  let hoveredHorseKey = null; // "${playerId}_${horseId}" when pointer hovers any horse on the board
   const animQueue = [];
   let isAnimBusy = false;
 
@@ -291,6 +292,21 @@
     return `<img src="${Art.getSkinPreviewSrc(skinId, color)}" alt="${Art.getSkinMeta(skinId).name}" />`;
   }
 
+  function bindHoverSelectedAnim(btn, skinId, color) {
+    const idleSheet = Art.getGreekAnimSheet({ meta: { tetColor: color } }, skinId, 'idle');
+    const selSheet = Art.getGreekAnimSheet({ meta: { tetColor: color } }, skinId, 'idle_selected');
+    if (!idleSheet || !selSheet) return;
+    const applySheet = (sheet) => {
+      const img = btn.querySelector('.horse-sprite-sheet');
+      if (!img) return;
+      img.src = sheet.src;
+      img.style.width = `${sheet.frames * 100}%`;
+      img.style.animation = `sheetPlay ${sheet.duration}s steps(${sheet.frames}, end) infinite`;
+    };
+    btn.addEventListener('mouseenter', () => applySheet(selSheet));
+    btn.addEventListener('mouseleave', () => applySheet(idleSheet));
+  }
+
   function renderSkinMiniStrips() {
     const color = getMyPreviewColor();
     const count = currentRoom?.settings?.horsesPerPlayer || 4;
@@ -310,7 +326,9 @@
         `;
       }).join('');
       el.querySelectorAll('.skin-mini-chip').forEach((btn) => {
-        btn.addEventListener('click', () => openSkinModal(Number(btn.dataset.horseIdx)));
+        const idx = Number(btn.dataset.horseIdx);
+        btn.addEventListener('click', () => openSkinModal(idx));
+        bindHoverSelectedAnim(btn, selectedHorseSkins[idx] || 'default', color);
       });
     });
   }
@@ -334,10 +352,12 @@
     }).join('');
 
     tabsEl.querySelectorAll('.skin-horse-tab').forEach((btn) => {
+      const idx = Number(btn.dataset.tabIdx);
       btn.addEventListener('click', () => {
-        activeSkinHorseIdx = Number(btn.dataset.tabIdx);
+        activeSkinHorseIdx = idx;
         renderSkinModal();
       });
+      bindHoverSelectedAnim(btn, selectedHorseSkins[idx] || 'default', color);
     });
 
     const currentSkin = selectedHorseSkins[activeSkinHorseIdx] || 'default';
@@ -854,6 +874,16 @@
             if (!res?.ok) showToast(res?.error || 'Không đi được quân này');
           });
         });
+        token.addEventListener('mouseenter', () => {
+          hoveredHorseKey = horseKey;
+          if (displayRoom) renderBoard3D4P(displayRoom);
+        });
+        token.addEventListener('mouseleave', () => {
+          if (hoveredHorseKey === horseKey) {
+            hoveredHorseKey = null;
+            if (displayRoom) renderBoard3D4P(displayRoom);
+          }
+        });
         layer.appendChild(token);
       }
 
@@ -889,9 +919,10 @@
       const flipX = desiredFacing !== naturalFacing ? -1 : 1;
 
       const isActiveWaitTurn = room.status === 'playing' && room.currentTurnPlayerId === player.id && room.turnPhase === 'roll';
+      const isHovered = hoveredHorseKey === horseKey;
       const animType = isThisHorseHopping
         ? 'hop'
-        : (isSelectable ? 'idle_selected' : (isActiveWaitTurn ? 'idle_wait' : 'idle'));
+        : ((isSelectable || isHovered) ? 'idle_selected' : (isActiveWaitTurn ? 'idle_wait' : 'idle'));
       const visualSig = `${horseSkin}|${spriteState}|${animType}|${isSelectable ? 1 : 0}|${flipX}`;
 
       if (token.dataset.visualSig !== visualSig) {
