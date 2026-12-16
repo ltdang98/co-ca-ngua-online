@@ -712,12 +712,12 @@ body::before {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 11.2%;
-  height: 11.2%;
+  width: 6.4%;
+  height: 6.4%;
   transform: translate(-50%, -50%);
   object-fit: contain;
   z-index: 9;
-  filter: drop-shadow(0 3px 6px rgba(58, 28, 13, 0.48));
+  filter: drop-shadow(0 2px 4px rgba(58, 28, 13, 0.45));
   pointer-events: none;
 }
 
