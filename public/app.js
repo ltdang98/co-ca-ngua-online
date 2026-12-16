@@ -867,16 +867,8 @@
       const horseSkin = horse.skin || player.horseSkins?.[horse.id] || localFallback || 'default';
       const isThisHorseHopping = Boolean(activeHopAnim && activeHopAnim.playerId === player.id && activeHopAnim.horseId === horse.id);
 
-      // Animated horse sprite state (Tết default cycles move_1..3; Greek skins use 6-frame hop sheet!)
-      let spriteState = 'idle';
-      if (isThisHorseHopping) {
-        if (horseSkin === 'default') {
-          const frameIdx = (activeHopAnim.hopFrame || 0) % 3;
-          spriteState = midHop ? `move_${frameIdx + 1}` : 'move_3';
-        } else {
-          spriteState = 'hop';
-        }
-      }
+      // Animated horse sprite state (both Tết default & Greek skins use 6-frame hop spritesheet!)
+      const spriteState = isThisHorseHopping ? 'hop' : 'idle';
 
       const desiredFacing = getHorseDesiredFacing(room, player, horse, prog);
       // Hướng mặt gốc trong file PNG: default, ares, hades nhìn sang phải ('right'); 6 skin Hy Lạp còn lại nhìn sang trái ('left')
@@ -1585,15 +1577,22 @@
     const victimHorse = victimPlayer?.horses?.find((h) => h.id === firstVictim?.horseId);
     const localKickFallback = victimPlayer?.id === playerId ? selectedHorseSkins[firstVictim?.horseId] : 'default';
     const victimSkin = victimHorse?.skin || victimPlayer?.horseSkins?.[firstVictim?.horseId] || localKickFallback || 'default';
+    const dizzySheet = victimPlayer ? Art.getGreekAnimSheet(victimPlayer, victimSkin, 'dizzy') : null;
     const kickedImgSrc = victimPlayer
       ? Art.getHorseImgSrc(victimPlayer, 'kicked', victimSkin)
       : '/assets/tet/pieces/horse_red_kicked.png';
+    const kickedVisualHTML = dizzySheet
+      ? `<div class="horse-sprite-clip kick-horse-img">
+           <img class="horse-sprite-sheet" src="${dizzySheet.src}" alt="Ngựa bị đá"
+             style="width:${dizzySheet.frames * 100}%;animation:sheetPlay ${dizzySheet.duration}s steps(${dizzySheet.frames}, end) infinite;" />
+         </div>`
+      : `<img class="kick-horse-img" src="${kickedImgSrc}" alt="Ngựa bị đá" />`;
     const victimLabel = victimPlayer ? `${escapeHtml(victimPlayer.name)} bị đá bay về chuồng!` : 'ĐÁ BAY VỀ CHUỒNG!';
 
     banner.innerHTML = `
       <div class="kick-horse-stage">
         <img class="kick-impact-bg" src="/assets/tet/board/vfx_impact_burst.png" alt="" />
-        <img class="kick-horse-img" src="${kickedImgSrc}" alt="Ngựa bị đá" />
+        ${kickedVisualHTML}
         <img class="kick-dizzy-stars" src="/assets/tet/board/vfx_stars_dizzy.png" alt="" />
       </div>
       <div class="kick-banner-text">💥 ${victimLabel}</div>

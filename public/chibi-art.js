@@ -102,20 +102,37 @@ window.ChibiArt = (() => {
   }
 
   function getGreekAnimSheet(player, skinId, animType = 'idle') {
-    if (!skinId || !GREEK_SKIN_IDS.has(skinId)) return null;
     const color = player?.meta?.tetColor || TET_COLORS[(player?.slot || 0) % 4];
     const spec = animType === 'hop'
       ? { suffix: 'hop', frames: 6, duration: 0.2 }
-      : animType === 'idle_selected'
-        ? { suffix: 'idle_selected', frames: 6, duration: 0.6 }
-        : animType === 'idle_wait'
-          ? { suffix: 'idle_wait', frames: 3, duration: 0.5 }
-          : { suffix: 'idle', frames: 8, duration: 1.0 };
-    return {
-      src: `/assets/skins/anim/horse_${skinId}_${color}_${spec.suffix}.png`,
-      frames: spec.frames,
-      duration: spec.duration,
-    };
+      : animType === 'dizzy'
+        ? { suffix: 'dizzy', frames: 6, duration: 0.6 }
+        : animType === 'idle_selected'
+          ? { suffix: 'idle_selected', frames: 6, duration: 0.6 }
+          : animType === 'idle_wait'
+            ? { suffix: 'idle_wait', frames: 3, duration: 0.5 }
+            : { suffix: 'idle', frames: 8, duration: 1.0 };
+
+    // 8 Skin Thần Thoại Hy Lạp (idle, idle_wait, idle_selected, hop)
+    if (skinId && GREEK_SKIN_IDS.has(skinId)) {
+      if (animType === 'dizzy') return null; // Greek dizzy uses single-frame PNG
+      return {
+        src: `/assets/skins/anim/horse_${skinId}_${color}_${spec.suffix}.png`,
+        frames: spec.frames,
+        duration: spec.duration,
+      };
+    }
+
+    // Ngựa Tết Cổ Truyền mặc định (đủ 4 màu × 5 trạng thái: idle, idle_wait, idle_selected, hop, dizzy)
+    if (player?.meta?.tetColor) {
+      return {
+        src: `/assets/tet/anim/horse_${color}_${spec.suffix}.png`,
+        frames: spec.frames,
+        duration: spec.duration,
+      };
+    }
+
+    return null;
   }
 
   function getSkinMeta(skinId) {
