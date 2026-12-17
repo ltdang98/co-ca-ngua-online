@@ -2,12 +2,12 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Cờ Cá Ngựa Tết • Bản Cổ Truyền 56 Ô (2–8 Người)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css?v=tet11" />
+  <link rel="stylesheet" href="/style.css?v=tet24" />
 </head>
 <body>
   <div id="app-shell" class="app-shell">
@@ -15,13 +15,13 @@
     <header id="main-topbar" class="topbar">
       <div class="topbar-side">
         <button id="btn-rules" class="wood-btn wood-btn-icon" title="Luật chơi">📜</button>
-        <button id="btn-leave" class="wood-btn wood-btn-sm hidden">🚪 Rời phòng</button>
+        <button id="btn-leave" class="wood-btn wood-btn-sm hidden" title="Rời phòng">🚪 <span class="hide-xs">Rời phòng</span></button>
       </div>
 
       <div class="wood-sign">
-        <span style="font-size:20px;">🏮</span>
+        <span class="sign-lantern">🏮</span>
         <h1 id="signboard-title" class="text-stroke-brown">CỜ CÁ NGỰA • TẾT CỔ TRUYỀN</h1>
-        <span style="font-size:20px;">🏮</span>
+        <span class="sign-lantern">🏮</span>
       </div>
 
       <div class="topbar-side">
@@ -39,12 +39,16 @@
         <label style="display:block;font-size:12px;font-weight:800;color:var(--muted);margin-top:12px;">Chọn nhân vật Tết & Chibi (12 mẫu)</label>
         <div id="avatar-picker" class="avatar-picker"></div>
 
+        <label style="display:block;font-size:12px;font-weight:800;color:var(--muted);margin-top:12px;">Chọn màu chuồng & vị trí góc bàn (Mặc định: Vàng)</label>
+        <div id="home-color-picker" class="home-color-picker"></div>
+
         <div class="skin-launcher-box" style="margin-top:12px;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
-            <span style="font-size:12px;font-weight:900;color:#4A2511;">⚡ Skin 4 Chiến Mã (chọn riêng từng con)</span>
-            <button type="button" id="btn-open-skins-home" class="wood-btn wood-btn-sm">🎨 Đổi Skin</button>
+            <span style="font-size:12px;font-weight:900;color:#4A2511;">🐎 Skin 4 Chiến Mã (Tam Quốc • Hy Lạp • Tết)</span>
+            <button type="button" id="btn-open-skins-home" class="wood-btn wood-btn-sm">🎨 Đổi Ngựa</button>
           </div>
           <div id="home-skin-strip" class="skin-mini-strip"></div>
+          <div id="home-stable-bar" class="stable-mini-bar"></div>
         </div>
 
         <div style="margin-top:14px;">
@@ -93,13 +97,14 @@
 
         <div id="lobby-slots" class="slots-grid"></div>
 
-        <!-- Lobby Per-Horse Skin Bar (ONLY editable in Lobby, locked once game starts!) -->
+        <!-- Lobby Per-Horse & Stable Skin Bar (ONLY editable in Lobby, locked once game starts!) -->
         <div class="skin-launcher-box" style="margin-bottom:12px;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
-            <span style="font-size:12px;font-weight:900;color:#4A2511;">⚡ Skin chiến mã của bạn <span style="font-weight:700;color:var(--muted);">(vào trận sẽ khóa)</span></span>
-            <button type="button" id="btn-open-skins-lobby" class="wood-btn wood-btn-sm">🎨 Chọn Skin</button>
+            <span style="font-size:12px;font-weight:900;color:#4A2511;">🐎 Chiến mã & Chuồng ngựa <span style="font-weight:700;color:var(--muted);">(vào trận sẽ khóa)</span></span>
+            <button type="button" id="btn-open-skins-lobby" class="wood-btn wood-btn-sm">🎨 Đổi Ngựa</button>
           </div>
           <div id="lobby-skin-strip" class="skin-mini-strip"></div>
+          <div id="lobby-stable-bar" class="stable-mini-bar"></div>
         </div>
 
         <div id="host-lobby-actions" style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;margin-bottom:14px;">
@@ -152,11 +157,11 @@
         <div class="setting-row">
           <div>
             <div style="font-weight:900;">Số viên xúc xắc</div>
-            <div style="font-size:11px;color:var(--muted);">2 viên chạy nhanh & dễ ra quân</div>
+            <div style="font-size:11px;color:var(--muted);">Bàn 4 người mặc định 1 viên</div>
           </div>
           <select id="set-dice" class="select">
-            <option value="1">1 viên (1 hoặc 6 ra quân)</option>
-            <option value="2" selected>2 viên (Đôi / 1-6 ra quân)</option>
+            <option value="1" selected>1 viên (1 hoặc 6 ra quân)</option>
+            <option value="2">2 viên (Đôi / 1-6 ra quân)</option>
           </select>
         </div>
 
@@ -204,49 +209,77 @@
     <!-- ==================== SCREEN 3: FULL-SCREEN IN-GAME ARENA ==================== -->
     <main id="screen-game" class="arena-wrapper hidden">
       <div class="arena-main">
-        <!-- LEFT SIDE RAIL: Mini Title + Tools | Left Corner Avatars -->
-        <aside class="side-rail side-rail-left">
-          <div class="side-utility-box">
-            <div class="mini-title-pill">
-              <span>🐴</span>
-              <span id="game-room-code" style="font-family:monospace;">-----</span>
-            </div>
-            <div class="mini-btn-row">
-              <button id="btn-rules-ig" class="wood-btn wood-btn-mini" title="Luật chơi">📜</button>
-              <button id="btn-mute-ig" class="wood-btn wood-btn-mini" title="Âm thanh">🔊</button>
-              <button id="btn-leave-ig" class="wood-btn wood-btn-mini" title="Rời phòng">🚪</button>
-            </div>
+        <!-- TOP-LEFT HUD: Room Code + Utility Controls -->
+        <div class="arena-hud arena-hud-left">
+          <div class="mini-title-pill" title="Mã phòng">
+            <span>🐴</span>
+            <span id="game-room-code" style="font-family:monospace;">-----</span>
           </div>
+          <div class="mini-btn-row">
+            <button id="btn-zoom-board" class="wood-btn wood-btn-mini" title="Phóng to / Thu nhỏ bàn cờ">🔍</button>
+            <button id="btn-fullscreen-ig" class="wood-btn wood-btn-mini" title="Toàn màn hình">⛶</button>
+            <button id="btn-rules-ig" class="wood-btn wood-btn-mini" title="Luật chơi">📜</button>
+            <button id="btn-mute-ig" class="wood-btn wood-btn-mini" title="Âm thanh">🔊</button>
+            <button id="btn-leave-ig" class="wood-btn wood-btn-mini" title="Rời phòng">🚪</button>
+          </div>
+        </div>
 
-          <div id="corner-col-left" class="corner-col corner-col-left"></div>
-        </aside>
+        <!-- TOP-RIGHT HUD: Timer + Chat + Log -->
+        <div class="arena-hud arena-hud-right">
+          <div class="mini-btn-row">
+            <span id="timer-pill" class="timer-pill">⏱ --s</span>
+            <button id="btn-toggle-chat" class="wood-btn wood-btn-mini" style="position:relative;" title="Chat & Biểu cảm">
+              💬
+              <span id="chat-unread-dot" class="unread-dot hidden"></span>
+            </button>
+            <button id="btn-toggle-log" class="wood-btn wood-btn-mini" title="Nhật ký ván đấu">📋</button>
+          </div>
+        </div>
 
-        <!-- CENTER: MAXIMUM FULL-SCREEN BOARD + CENTER DICE OVERLAY -->
+        <!-- TURN & MOVE ACTION STATUS -->
+        <div class="arena-turn-status">
+          <span id="turn-pill" class="turn-pill">Đang tải...</span>
+          <div id="action-hint" class="action-hint hidden">👆 Chọn chiến mã đang nhún!</div>
+        </div>
+
+        <!-- 4 QUADRANT PLAYER SLOTS (Left/Right rails on Desktop/Landscape, Top/Bottom rows on Mobile Portrait) -->
+        <div id="corner-quad-tl" class="corner-quad corner-quad-tl"></div>
+        <div id="corner-quad-tr" class="corner-quad corner-quad-tr"></div>
+        <div id="corner-quad-bl" class="corner-quad corner-quad-bl"></div>
+        <div id="corner-quad-br" class="corner-quad corner-quad-br"></div>
+
+        <!-- CENTER: MAXIMUM FULL-SCREEN BOARD + ZOOM VIEWPORT + CENTER DICE OVERLAY -->
         <div class="arena-board-center">
-          <div id="board-frame" class="board-frame">
-            <div id="kick-banner" class="kick-banner hidden">💥 ĐÁ BAY VỀ CHUỒNG!</div>
-            <div id="emote-layer" class="emote-layer"></div>
-
-            <!-- Standard 15×15 Tết 4-Player Board (56 Outer Tiles + 6 Home Stairs 1..6 + 4 Stables + Trống Đồng) -->
-            <div id="board-3d-4p" class="board-3d-4p board-tet-4p hidden">
-              <div class="tet-parchment-clip">
-                <img src="/assets/tet/board/board_bg_empty.png" alt="Nền bàn cờ giấy dó" class="tet-board-bg" />
+          <div id="board-viewport" class="board-viewport">
+            <div id="board-frame" class="board-frame">
+              <!-- Standard 15×15 Tết 4-Player Board (56 Outer Tiles + 6 Home Stairs 1..6 + 4 Stables + Trống Đồng) -->
+              <div id="board-3d-4p" class="board-3d-4p board-tet-4p hidden">
+                <div class="tet-parchment-clip">
+                  <img src="/assets/tet/board/board_bg_empty.webp" alt="Nền bàn cờ giấy dó" class="tet-board-bg" decoding="async" />
+                </div>
+                <img src="/assets/tet/board/board_corner_tl.webp" alt="" class="tet-corner tet-corner-tl" decoding="async" />
+                <img src="/assets/tet/board/board_corner_tr.webp" alt="" class="tet-corner tet-corner-tr" decoding="async" />
+                <img src="/assets/tet/board/board_corner_bl.webp" alt="" class="tet-corner tet-corner-bl" decoding="async" />
+                <img src="/assets/tet/board/board_corner_br.webp" alt="" class="tet-corner tet-corner-br" decoding="async" />
+                <div class="tet-grid-wrap">
+                  <div id="tet-board-grid" class="tet-board-grid"></div>
+                  <div id="pieces-layer-3d" class="pieces-layer-3d"></div>
+                </div>
               </div>
-              <img src="/assets/tet/board/board_corner_tl.png" alt="" class="tet-corner tet-corner-tl" />
-              <img src="/assets/tet/board/board_corner_tr.png" alt="" class="tet-corner tet-corner-tr" />
-              <img src="/assets/tet/board/board_corner_bl.png" alt="" class="tet-corner tet-corner-bl" />
-              <img src="/assets/tet/board/board_corner_br.png" alt="" class="tet-corner tet-corner-br" />
-              <div class="tet-grid-wrap">
-                <div id="tet-board-grid" class="tet-board-grid"></div>
-                <div id="pieces-layer-3d" class="pieces-layer-3d"></div>
-              </div>
-            </div>
 
-            <!-- 3D Tilted 8-Player Octagon Board Layer -->
-            <div id="board-stage" class="board-stage">
-              <svg id="board-svg" viewBox="0 0 640 640"></svg>
+              <!-- 3D Tilted 8-Player Octagon Board Layer -->
+              <div id="board-stage" class="board-stage">
+                <svg id="board-svg" viewBox="0 0 640 640"></svg>
+              </div>
             </div>
           </div>
+
+          <div id="kick-banner" class="kick-banner hidden">💥 ĐÁ BAY VỀ CHUỒNG!</div>
+          <div id="emote-layer" class="emote-layer"></div>
+
+          <button type="button" id="zoom-reset-pill" class="zoom-reset-pill hidden">
+            🔍 1.45× • Vuốt để di chuyển • Chạm để thu nhỏ
+          </button>
 
           <!-- Center-Screen Dice Overlay (shows on your turn to click Roll, or animates & fades for others) -->
           <div id="dice-center-overlay" class="dice-center-overlay hidden">
@@ -262,24 +295,6 @@
             </div>
           </div>
         </div>
-
-        <!-- RIGHT SIDE RAIL: Timer + Turn + Chat/Log | Right Corner Avatars -->
-        <aside class="side-rail side-rail-right">
-          <div class="side-utility-box" style="align-items:flex-end;">
-            <div class="mini-btn-row">
-              <span id="timer-pill" class="timer-pill">⏱ --s</span>
-              <button id="btn-toggle-chat" class="wood-btn wood-btn-mini" style="position:relative;" title="Chat & Biểu cảm">
-                💬
-                <span id="chat-unread-dot" class="unread-dot hidden"></span>
-              </button>
-              <button id="btn-toggle-log" class="wood-btn wood-btn-mini" title="Nhật ký ván đấu">📋</button>
-            </div>
-            <span id="turn-pill" class="turn-pill">Đang tải...</span>
-            <div id="action-hint" class="action-hint hidden">👆 Chọn chiến mã đang nhún!</div>
-          </div>
-
-          <div id="corner-col-right" class="corner-col corner-col-right"></div>
-        </aside>
       </div>
 
       <!-- Floating Chat Popover (includes Emotes + Quick Chat + Live Messages) -->
@@ -320,28 +335,49 @@
     </main>
   </div>
 
-  <!-- Horse Skin Picker Modal (only available on Home & Lobby, locked in-game) -->
+  <!-- Horse & Stable Skin Picker Modal (only available on Home & Lobby, locked in-game) -->
   <div id="skin-modal" class="modal-backdrop hidden">
     <div class="modal-box skin-modal-box">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
-        <h2 class="panel-title" style="margin:0;font-size:19px;">⚡ Tủ Skin Chiến Mã (Thần Thoại Hy Lạp)</h2>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+        <h2 class="panel-title" style="margin:0;font-size:18px;">🏯 Tủ Trang Bị Chiến Mã & Chuồng Ngựa</h2>
         <button type="button" id="btn-close-skins" class="popover-close">×</button>
       </div>
-      <p style="font-size:12px;font-weight:700;color:var(--muted);text-align:left;margin-bottom:10px;">
-        Bấm chọn <strong>từng con ngựa (#1–#4)</strong> bên dưới rồi chọn skin yêu thích. Skin sẽ tự khóa khi ván đấu bắt đầu!
-      </p>
 
-      <div id="skin-horse-tabs" class="skin-horse-tabs"></div>
-
-      <div style="display:flex;gap:8px;justify-content:flex-end;margin:8px 0 10px;flex-wrap:wrap;">
-        <button type="button" id="btn-skin-apply-all" class="wood-btn wood-btn-sm">✨ Áp dụng skin này cho cả 4 ngựa</button>
-        <button type="button" id="btn-skin-random" class="wood-btn wood-btn-sm">🎲 Ngẫu nhiên</button>
+      <div id="skin-mode-tabs" class="skin-mode-tabs">
+        <button type="button" class="skin-mode-tab active" data-skin-mode="horses">🐎 Chiến Mã (17)</button>
+        <button type="button" class="skin-mode-tab" data-skin-mode="stables">🏯 Chuồng Ngựa (5)</button>
       </div>
 
-      <div id="skin-cards-grid" class="skin-cards-grid"></div>
+      <div id="skin-horses-pane">
+        <p style="font-size:12px;font-weight:700;color:var(--muted);text-align:left;margin-bottom:8px;">
+          Chọn <strong>từng con ngựa (#1–#4)</strong>, lọc theo dòng ngựa <strong>Tam Quốc</strong> hoặc <strong>Hy Lạp</strong> rồi chọn skin yêu thích!
+        </p>
+
+        <div id="skin-horse-tabs" class="skin-horse-tabs"></div>
+
+        <div class="skin-toolbar-row">
+          <div id="skin-category-tabs" class="skin-category-tabs"></div>
+          <div class="skin-quick-actions">
+            <button type="button" id="btn-skin-apply-all" class="wood-btn wood-btn-sm">✨ Áp dụng cả 4 ngựa</button>
+            <button type="button" id="btn-skin-random" class="wood-btn wood-btn-sm">🎲 Ngẫu nhiên</button>
+          </div>
+        </div>
+
+        <div id="skin-cards-grid" class="skin-cards-grid"></div>
+      </div>
+
+      <div id="skin-stables-pane" class="hidden">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+          <p style="font-size:12px;font-weight:700;color:var(--muted);text-align:left;margin:0;flex:1;min-width:200px;">
+            Chọn <strong>Chuồng Ngựa</strong> riêng cho góc bàn cờ của bạn (tự động đổi màu theo đội Đỏ / Xanh Dương / Vàng / Xanh Lá)!
+          </p>
+          <button type="button" id="btn-stable-random" class="wood-btn wood-btn-sm">🎲 Ngẫu nhiên Tam Quốc</button>
+        </div>
+        <div id="stable-cards-grid" class="stable-cards-grid"></div>
+      </div>
 
       <button type="button" id="btn-save-skins" class="gold-roll-btn" style="width:100%;margin-top:12px;">
-        ✅ Xác nhận đội hình chiến mã
+        ✅ Xác nhận trang bị
       </button>
     </div>
   </div>
@@ -390,8 +426,8 @@
   <div id="toast" class="toast hidden"></div>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/sfx.js?v=tet12"></script>
-  <script src="/chibi-art.js?v=tet12"></script>
-  <script src="/app.js?v=tet12"></script>
+  <script src="/sfx.js?v=tet24"></script>
+  <script src="/chibi-art.js?v=tet24"></script>
+  <script src="/app.js?v=tet24"></script>
 </body>
 </html>

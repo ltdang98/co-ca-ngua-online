@@ -62,6 +62,7 @@
   if (!avatarKeys.includes(selectedAvatar)) selectedAvatar = avatarKeys[0];
 
   const validSkinIds = Art.HORSE_SKINS.map((s) => s.id);
+  const validStableIds = (Art.STABLE_SKINS || [{ id: 'default' }]).map((s) => s.id);
   let selectedHorseSkins = ['default', 'default', 'default', 'default'];
   try {
     const savedSkins = JSON.parse(localStorage.getItem('ccn_horse_skins_v1') || 'null');
@@ -71,7 +72,39 @@
   } catch {
     selectedHorseSkins = ['default', 'default', 'default', 'default'];
   }
+  let selectedStableSkin = localStorage.getItem('ccn_stable_skin_v1') || 'default';
+  if (!validStableIds.includes(selectedStableSkin)) selectedStableSkin = 'default';
+
+  const STABLE_COLOR_OPTIONS = [
+    { key: 'yellow', name: 'Vàng',       corner: 'Dưới Phải', hex: '#F4B942', slot4: 2 },
+    { key: 'red',    name: 'Đỏ',         corner: 'Trên Trái', hex: '#D62828', slot4: 0 },
+    { key: 'blue',   name: 'Xanh Dương', corner: 'Trên Phải', hex: '#2E74B5', slot4: 1 },
+    { key: 'green',  name: 'Xanh Lá',    corner: 'Dưới Trái', hex: '#1B6B45', slot4: 3 },
+  ];
+  const validColorKeys = STABLE_COLOR_OPTIONS.map((c) => c.key);
+  let selectedPreferredColor = localStorage.getItem('ccn_pref_color_v1') || 'yellow';
+  if (!validColorKeys.includes(selectedPreferredColor)) selectedPreferredColor = 'yellow';
+
+  const CLASSIC4_SLOT_INFO = [
+    { label: 'Chuồng Đỏ',         corner: 'Trên Trái', hex: '#D62828', tetColor: 'red' },
+    { label: 'Chuồng Xanh Dương', corner: 'Trên Phải', hex: '#2E74B5', tetColor: 'blue' },
+    { label: 'Chuồng Vàng',       corner: 'Dưới Phải', hex: '#F4B942', tetColor: 'yellow' },
+    { label: 'Chuồng Xanh Lá',    corner: 'Dưới Trái', hex: '#1B6B45', tetColor: 'green' },
+  ];
+  const OCTAGON8_SLOT_INFO = [
+    { label: 'Chuồng Đỏ',      corner: 'Góc #1', hex: '#D62828', tetColor: 'red' },
+    { label: 'Chuồng Cam',     corner: 'Góc #2', hex: '#F97316', tetColor: null },
+    { label: 'Chuồng Vàng',    corner: 'Góc #3', hex: '#F4B942', tetColor: 'yellow' },
+    { label: 'Chuồng Xanh Lá', corner: 'Góc #4', hex: '#1B6B45', tetColor: 'green' },
+    { label: 'Chuồng Ngọc',    corner: 'Góc #5', hex: '#06B6D4', tetColor: null },
+    { label: 'Chuồng Dương',   corner: 'Góc #6', hex: '#2E74B5', tetColor: 'blue' },
+    { label: 'Chuồng Tím',     corner: 'Góc #7', hex: '#8B5CF6', tetColor: null },
+    { label: 'Chuồng Hồng',    corner: 'Góc #8', hex: '#EC4899', tetColor: null },
+  ];
+
   let activeSkinHorseIdx = 0;
+  let activeSkinCategory = 'all';
+  let activeSkinModalMode = 'horses'; // 'horses' | 'stables'
 
   let currentRoom = null; // Latest authoritative state from server
   let displayRoom = null; // Visual state currently shown on the board (held steady during animations!)
@@ -175,6 +208,103 @@
     return Art.getAvatarImgHTML(fallbackSlot);
   }
 
+  function isMobileBoardView() {
+    return window.innerWidth <= 960 || window.innerHeight <= 540;
+  }
+
+  let isBoardZoomed = false;
+  const boardViewport = document.getElementById('board-viewport');
+  const btnZoomBoard = document.getElementById('btn-zoom-board');
+  const zoomResetPill = document.getElementById('zoom-reset-pill');
+  const btnFullscreenIg = document.getElementById('btn-fullscreen-ig');
+
+  function centerZoomedBoardOnFocus() {
+    if (!boardViewport || !isBoardZoomed) return;
+    requestAnimationFrame(() => {
+      let targetRatioX = 0.5;
+      let targetRatioY = 0.5;
+      const room = displayRoom || currentRoom;
+      if (room && room.boardConfig?.mode === 'classic4') {
+        const focusP = room.players.find((p) => p.id === playerId && room.currentTurnPlayerId === playerId)
+          || room.players.find((p) => p.id === room.currentTurnPlayerId)
+          || room.players.find((p) => p.id === playerId);
+        const focusHorse = focusP?.horses?.find((h) => h.progress >= 0) || focusP?.horses?.[0];
+        if (focusP && focusHorse) {
+          const c = getHorse3D4PCoords(room, focusP, focusHorse);
+          targetRatioX = c.left / 100;
+          targetRatioY = c.top / 100;
+        }
+      }
+      const maxX = Math.max(0, boardViewport.scrollWidth - boardViewport.clientWidth);
+      const maxY = Math.max(0, boardViewport.scrollHeight - boardViewport.clientHeight);
+      boardViewport.scrollLeft = Math.max(0, Math.min(maxX, boardViewport.scrollWidth * targetRatioX - boardViewport.clientWidth / 2));
+      boardViewport.scrollTop = Math.max(0, Math.min(maxY, boardViewport.scrollHeight * targetRatioY - boardViewport.clientHeight / 2));
+    });
+  }
+
+  function setBoardZoom(nextZoom) {
+    isBoardZoomed = Boolean(nextZoom);
+    boardViewport?.classList.toggle('is-zoomed', isBoardZoomed);
+    btnZoomBoard?.classList.toggle('active-toggle', isBoardZoomed);
+    zoomResetPill?.classList.toggle('hidden', !isBoardZoomed);
+    if (isBoardZoomed) {
+      centerZoomedBoardOnFocus();
+    }
+  }
+
+  btnZoomBoard?.addEventListener('click', () => setBoardZoom(!isBoardZoomed));
+  zoomResetPill?.addEventListener('click', () => setBoardZoom(false));
+
+  // Fullscreen toggle (auto-hidden on browsers like iPhone Safari that don't expose Element.requestFullscreen)
+  const canFullscreen = Boolean(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+  if (!canFullscreen && btnFullscreenIg) {
+    btnFullscreenIg.classList.add('hidden');
+  }
+  btnFullscreenIg?.addEventListener('click', async () => {
+    try {
+      const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+      if (!fsEl) {
+        if (document.documentElement.requestFullscreen) {
+          await document.documentElement.requestFullscreen();
+        } else if (document.documentElement.webkitRequestFullscreen) {
+          document.documentElement.webkitRequestFullscreen();
+        }
+      } else if (document.exitFullscreen) {
+        await document.exitFullscreen();
+      } else if (document.webkitExitFullscreen) {
+        document.webkitExitFullscreen();
+      }
+    } catch {
+      showToast('Trình duyệt không hỗ trợ mở toàn màn hình tự động');
+    }
+  });
+  document.addEventListener('fullscreenchange', () => {
+    btnFullscreenIg?.classList.toggle('active-toggle', Boolean(document.fullscreenElement));
+  });
+
+  let resizeTimer = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      if (displayRoom && currentRoom && currentRoom.status !== 'lobby') {
+        renderBoard(displayRoom);
+        if (isBoardZoomed) centerZoomedBoardOnFocus();
+      }
+    }, 80);
+  });
+
+  let dicePreloaded = false;
+  function ensureDicePreloaded() {
+    if (dicePreloaded) return;
+    dicePreloaded = true;
+    [1, 2, 3, 4, 5, 6].forEach((n) => {
+      const a = new Image();
+      a.src = `/assets/tet/dice/dice_${n}.webp`;
+      const b = new Image();
+      b.src = `/assets/tet/dice/dice_roll_${n}.webp`;
+    });
+  }
+
   function switchScreen(name) {
     screenHome.classList.toggle('hidden', name !== 'home');
     screenLobby.classList.toggle('hidden', name !== 'lobby');
@@ -182,6 +312,12 @@
     btnLeave.classList.toggle('hidden', name === 'home');
     document.getElementById('main-topbar').classList.toggle('hidden', name === 'game');
     document.body.classList.toggle('in-room', name !== 'home');
+    document.body.classList.toggle('in-game', name === 'game');
+    if (name === 'game') {
+      ensureDicePreloaded();
+    } else if (isBoardZoomed) {
+      setBoardZoom(false);
+    }
     if (window.SFX?.playBGM) {
       window.SFX.playBGM(name === 'home' ? 'menu' : name);
     }
@@ -205,20 +341,13 @@
     }
   });
 
-  // ==================== TẾT DICE WITH REAL PNG FACES & ROLL FRAMES ====================
-  [1, 2, 3, 4, 5, 6].forEach((n) => {
-    const a = new Image();
-    a.src = `/assets/tet/dice/dice_${n}.png`;
-    const b = new Image();
-    b.src = `/assets/tet/dice/dice_roll_${n}.png`;
-  });
-
+  // ==================== TẾT DICE WITH REAL WEBP FACES & ROLL FRAMES ====================
   function renderDice3D(el, val, isRollingFrame = false) {
     const face = Math.max(1, Math.min(6, Number(val) || 1));
     const src = isRollingFrame
-      ? `/assets/tet/dice/dice_roll_${face}.png`
-      : `/assets/tet/dice/dice_${face}.png`;
-    el.innerHTML = `<img src="${src}" alt="Xúc xắc ${face}" />`;
+      ? `/assets/tet/dice/dice_roll_${face}.webp`
+      : `/assets/tet/dice/dice_${face}.webp`;
+    el.innerHTML = `<img src="${src}" alt="Xúc xắc ${face}" decoding="async" />`;
   }
   renderDice3D(document.getElementById('die-1'), 6);
   renderDice3D(document.getElementById('die-2'), 1);
@@ -241,6 +370,28 @@
   }
   renderAvatarPicker();
 
+  function renderHomeColorPicker() {
+    const wrap = document.getElementById('home-color-picker');
+    if (!wrap) return;
+    wrap.innerHTML = STABLE_COLOR_OPTIONS.map((opt) => `
+      <button type="button" class="color-pos-opt ${opt.key === selectedPreferredColor ? 'selected' : ''}" data-pref-color="${opt.key}" title="Chọn chuồng ${opt.name} (${opt.corner})">
+        <span class="color-pos-dot" style="background:${opt.hex};"></span>
+        <span class="color-pos-name">${opt.name}</span>
+        <span class="color-pos-corner">${opt.corner}</span>
+      </button>
+    `).join('');
+    wrap.querySelectorAll('.color-pos-opt').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectedPreferredColor = btn.dataset.prefColor || 'yellow';
+        localStorage.setItem('ccn_pref_color_v1', selectedPreferredColor);
+        renderHomeColorPicker();
+        renderSkinMiniStrips();
+        renderStableMiniBars();
+      });
+    });
+  }
+  renderHomeColorPicker();
+
   // ==================== PER-HORSE SKIN PICKER (HOME & LOBBY ONLY — LOCKED IN-GAME) ====================
   const skinModal = document.getElementById('skin-modal');
 
@@ -249,47 +400,76 @@
       const me = currentRoom.players.find((p) => p.id === playerId);
       if (me?.meta?.tetColor) return me.meta.tetColor;
     }
-    return 'red';
+    return selectedPreferredColor || 'yellow';
   }
 
   function saveAndSyncSkins() {
     localStorage.setItem('ccn_horse_skins_v1', JSON.stringify(selectedHorseSkins));
+    localStorage.setItem('ccn_stable_skin_v1', selectedStableSkin);
     selectedHorseSkins.forEach((s) => window.SFX?.preloadSkin?.(s));
-    renderSkinMiniStrips();
+    document.getElementById('btn-stable-random')?.addEventListener('click', () => {
+    const tqStables = (Art.STABLE_SKINS || []).filter((s) => s.category === 'tamquoc').map((s) => s.id);
+    if (!tqStables.length) return;
+    const others = tqStables.filter((id) => id !== selectedStableSkin);
+    const pool = others.length ? others : tqStables;
+    selectedStableSkin = pool[Math.floor(Math.random() * pool.length)];
+    saveAndSyncSkins();
+    showToast(`🏯 Đã chọn chuồng ${Art.getStableMeta(selectedStableSkin).name}!`);
+  });
+
+  renderSkinMiniStrips();
+    renderStableMiniBars();
     renderSkinModal();
     if (currentRoom && currentRoom.status === 'lobby') {
       socket.emit('room:updateSkins', {
         roomCode: currentRoom.code,
         playerId,
         horseSkins: selectedHorseSkins,
+        stableSkin: selectedStableSkin,
       }, (res) => {
         if (res && !res.ok && res.error) showToast(res.error);
       });
     }
   }
 
-  function openSkinModal(horseIdx = 0) {
+  function setSkinModalMode(mode) {
+    activeSkinModalMode = mode === 'stables' ? 'stables' : 'horses';
+    document.getElementById('skin-horses-pane')?.classList.toggle('hidden', activeSkinModalMode !== 'horses');
+    document.getElementById('skin-stables-pane')?.classList.toggle('hidden', activeSkinModalMode !== 'stables');
+    document.querySelectorAll('#skin-mode-tabs .skin-mode-tab').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.skinMode === activeSkinModalMode);
+    });
+  }
+
+  function openSkinModal(horseIdx = 0, mode = 'horses') {
     if (currentRoom && currentRoom.status !== 'lobby') {
-      showToast('🔒 Đang trong ván đấu, không thể đổi skin ngựa!');
+      showToast('🔒 Đang trong ván đấu, không thể đổi trang bị!');
       return;
     }
     activeSkinHorseIdx = Math.max(0, Math.min(3, horseIdx));
+    setSkinModalMode(mode);
     renderSkinModal();
     skinModal.classList.remove('hidden');
     window.SFX.popup();
   }
 
   function renderSkinAnimThumbHTML(skinId, color, sizeClass = 'skin-mini-anim') {
+    const meta = Art.getSkinMeta(skinId);
+    const vScale = meta.visualScale || 1;
+    const footShift = meta.footOffsetPct || 0;
+    const scaleStyle = (vScale !== 1 || footShift !== 0)
+      ? `style="transform:translateY(${footShift}%) scale(${vScale});transform-origin:50% 88%;"`
+      : '';
     const sheet = Art.getGreekAnimSheet({ meta: { tetColor: color } }, skinId, 'idle');
     if (sheet) {
       return `
-        <div class="horse-sprite-clip ${sizeClass}">
-          <img class="horse-sprite-sheet" src="${sheet.src}" alt="${Art.getSkinMeta(skinId).name}"
+        <div class="horse-sprite-clip ${sizeClass}" ${scaleStyle}>
+          <img class="horse-sprite-sheet" src="${sheet.src}" alt="${escapeHtml(meta.name)}"
             style="width:${sheet.frames * 100}%;animation:sheetPlay ${sheet.duration}s steps(${sheet.frames}, end) infinite;" />
         </div>
       `;
     }
-    return `<img src="${Art.getSkinPreviewSrc(skinId, color)}" alt="${Art.getSkinMeta(skinId).name}" />`;
+    return `<img src="${Art.getSkinPreviewSrc(skinId, color)}" alt="${escapeHtml(meta.name)}" ${scaleStyle} />`;
   }
 
   function bindHoverSelectedAnim(btn, skinId, color) {
@@ -307,6 +487,107 @@
     btn.addEventListener('mouseleave', () => applySheet(idleSheet));
   }
 
+  function getSkinLineageIcon(meta) {
+    if (meta?.category === 'tamquoc') return '🐉';
+    if (meta?.category === 'greek') return '⚡';
+    return '🧧';
+  }
+
+  function renderStableMiniBars() {
+    const color = getMyPreviewColor();
+    const stMeta = Art.getStableMeta(selectedStableSkin);
+    const icon = getSkinLineageIcon(stMeta);
+    const thumbSrc = Art.getStableBaseSrc(selectedStableSkin, color);
+    ['home-stable-bar', 'lobby-stable-bar'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.innerHTML = `
+        <div class="stable-mini-info" data-open-stables="1" title="Đổi Chuồng Ngựa">
+          <img class="stable-mini-thumb" src="${thumbSrc}" alt="${escapeHtml(stMeta.name)}" loading="lazy" decoding="async" />
+          <div class="stable-mini-text">
+            <span class="stable-mini-label">🏯 Chuồng ngựa của bạn</span>
+            <span class="stable-mini-name">${icon} ${escapeHtml(stMeta.name)}</span>
+          </div>
+        </div>
+        <button type="button" class="wood-btn wood-btn-sm" data-open-stables="1">🏯 Đổi Chuồng</button>
+      `;
+      el.querySelectorAll('[data-open-stables]').forEach((node) => {
+        node.addEventListener('click', () => openSkinModal(activeSkinHorseIdx, 'stables'));
+      });
+    });
+  }
+
+  function renderStableModalPane(color) {
+    const grid = document.getElementById('stable-cards-grid');
+    if (!grid || !Art.STABLE_SKINS) return;
+
+    const sections = [
+      { id: 'tamquoc', title: '🐉 Doanh Trại Tam Quốc', badge: '4 Trại • Hiệu Ứng Động 8 Frame' },
+      { id: 'tet',     title: '🧧 Tết Cổ Truyền',       badge: 'Đình Cổ Việt Nam' },
+    ];
+
+    const buildStableCard = (st) => {
+      const isSelected = st.id === selectedStableSkin;
+      const tier = st.rarityTier || 'common';
+      const aura = st.aura || 'default';
+      const icon = getSkinLineageIcon(st);
+      const lineageLabel = st.category === 'tamquoc' ? 'TAM QUỐC' : 'TẾT CỔ TRUYỀN';
+      const baseSrc = Art.getStableBaseSrc(st.id, color);
+      const vfx = st.vfxOverlay;
+      return `
+        <button type="button" class="stable-card-btn ${isSelected ? 'selected' : ''}" data-stable-id="${st.id}">
+          <div class="stable-preview-stage aura-${aura}">
+            <div class="stable-preview-inner">
+              <img src="${baseSrc}" alt="${escapeHtml(st.name)}" loading="lazy" decoding="async" />
+              ${vfx ? `
+                <div class="tet-stable-vfx-clip">
+                  <img class="tet-stable-vfx-sheet" src="${vfx.src}" alt=""
+                    style="width:${vfx.frames * 100}%;animation:sheetPlay ${vfx.duration}s steps(${vfx.frames}, end) infinite;" />
+                </div>
+              ` : ''}
+            </div>
+          </div>
+          <div class="stable-card-badges">
+            <span class="tq-rarity-ribbon tier-${tier}">${escapeHtml(st.rarity)}</span>
+            <span class="tq-lineage-foot">${icon} ${lineageLabel}</span>
+          </div>
+          <span class="stable-card-title">${escapeHtml(st.name)}</span>
+          <span class="stable-card-desc">${escapeHtml(st.desc || st.title)}</span>
+        </button>
+      `;
+    };
+
+    grid.innerHTML = sections.map((sec) => {
+      const items = Art.STABLE_SKINS.filter((s) => s.category === sec.id);
+      if (!items.length) return '';
+      return `
+        <div class="skin-section-header">
+          <span>${sec.title}</span>
+          <span class="skin-section-badge">${sec.badge}</span>
+        </div>
+        ${items.map(buildStableCard).join('')}
+      `;
+    }).join('');
+
+    grid.querySelectorAll('.stable-card-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectedStableSkin = btn.dataset.stableId || 'default';
+        saveAndSyncSkins();
+        window.SFX.popup();
+      });
+    });
+  }
+  // Lightweight static WebP thumbnail (~8KB) for catalog cards & home mini-strip (saves ~95% bandwidth vs loading 17 full spritesheets!)
+  function renderSkinStaticThumbHTML(skinId, color, sizeClass = 'skin-mini-anim') {
+    const meta = Art.getSkinMeta(skinId);
+    const vScale = meta.visualScale || 1;
+    const footShift = meta.footOffsetPct || 0;
+    const scaleStyle = (vScale !== 1 || footShift !== 0)
+      ? `style="object-fit:contain;transform:translateY(${footShift}%) scale(${vScale});transform-origin:50% 88%;"`
+      : 'style="object-fit:contain;"';
+    return `<img class="${sizeClass}" src="${Art.getSkinPreviewSrc(skinId, color)}" alt="${escapeHtml(meta.name)}" loading="lazy" decoding="async" ${scaleStyle} />`;
+  }
+
   function renderSkinMiniStrips() {
     const color = getMyPreviewColor();
     const count = currentRoom?.settings?.horsesPerPlayer || 4;
@@ -318,35 +599,71 @@
       el.innerHTML = Array.from({ length: limit }, (_, idx) => {
         const skinId = selectedHorseSkins[idx] || 'default';
         const meta = Art.getSkinMeta(skinId);
+        const icon = getSkinLineageIcon(meta);
         return `
-          <button type="button" class="skin-mini-chip" data-horse-idx="${idx}" title="Đổi skin Ngựa #${idx + 1}">
-            ${renderSkinAnimThumbHTML(skinId, color, 'skin-mini-anim')}
-            <span>#${idx + 1} ${meta.name}</span>
+          <button type="button" class="skin-mini-chip" data-horse-idx="${idx}" title="Đổi skin Ngựa #${idx + 1} (${meta.name})">
+            ${renderSkinStaticThumbHTML(skinId, color, 'skin-mini-anim')}
+            <span>#${idx + 1} ${icon}${meta.shortName || meta.name}</span>
           </button>
         `;
       }).join('');
       el.querySelectorAll('.skin-mini-chip').forEach((btn) => {
         const idx = Number(btn.dataset.horseIdx);
         btn.addEventListener('click', () => openSkinModal(idx));
-        bindHoverSelectedAnim(btn, selectedHorseSkins[idx] || 'default', color);
       });
     });
+  }
+
+  function buildSkinCardHTML(s, currentSkin, color) {
+    const isSelected = s.id === currentSkin;
+    let artHTML = '';
+    if (s.card) {
+      artHTML = `<img class="skin-card-art" src="${s.card}" alt="${escapeHtml(s.name)}" loading="lazy" decoding="async" />`;
+    } else if (s.category === 'tamquoc') {
+      const tier = s.rarityTier || 'epic';
+      const aura = s.aura || 'crimson';
+      artHTML = `
+        <div class="skin-card-tamquoc aura-${aura}">
+          <span class="tq-rarity-ribbon tier-${tier}">${escapeHtml(s.rarity)}</span>
+          ${renderSkinStaticThumbHTML(s.id, color, 'skin-card-tq-anim')}
+          <span class="tq-lineage-foot">🐉 TAM QUỐC</span>
+        </div>
+      `;
+    } else {
+      artHTML = `
+        <div class="skin-card-default-wrap">
+          <span class="tq-rarity-ribbon tier-common">CƠ BẢN</span>
+          ${renderSkinStaticThumbHTML('default', color, 'skin-card-tet-anim')}
+          <span style="font-size:9px;font-weight:900;color:#B81D24;">🧧 TẾT CỔ TRUYỀN</span>
+        </div>
+      `;
+    }
+    return `
+      <button type="button" class="skin-card-btn ${isSelected ? 'selected' : ''}" data-skin-id="${s.id}">
+        ${artHTML}
+        <span class="skin-card-title">${escapeHtml(s.name)}</span>
+        <span class="skin-card-sub">${escapeHtml(s.title)}</span>
+      </button>
+    `;
   }
 
   function renderSkinModal() {
     const color = getMyPreviewColor();
     const tabsEl = document.getElementById('skin-horse-tabs');
+    const catTabsEl = document.getElementById('skin-category-tabs');
     const gridEl = document.getElementById('skin-cards-grid');
+    const btnRandom = document.getElementById('btn-skin-random');
     if (!tabsEl || !gridEl) return;
 
     tabsEl.innerHTML = [0, 1, 2, 3].map((idx) => {
       const skinId = selectedHorseSkins[idx] || 'default';
       const meta = Art.getSkinMeta(skinId);
+      const icon = getSkinLineageIcon(meta);
       return `
         <button type="button" class="skin-horse-tab ${idx === activeSkinHorseIdx ? 'active' : ''}" data-tab-idx="${idx}">
           <span class="skin-horse-tab-num">Ngựa #${idx + 1}</span>
           ${renderSkinAnimThumbHTML(skinId, color, 'skin-tab-anim')}
-          <span class="skin-horse-tab-name">${meta.name}</span>
+          <span class="skin-horse-tab-name">${icon} ${escapeHtml(meta.shortName || meta.name)}</span>
         </button>
       `;
     }).join('');
@@ -360,36 +677,78 @@
       bindHoverSelectedAnim(btn, selectedHorseSkins[idx] || 'default', color);
     });
 
+    if (catTabsEl && Art.SKIN_CATEGORIES) {
+      catTabsEl.innerHTML = Art.SKIN_CATEGORIES.map((cat) => {
+        const count = cat.id === 'all'
+          ? Art.HORSE_SKINS.length
+          : Art.HORSE_SKINS.filter((s) => s.category === cat.id).length;
+        return `
+          <button type="button" class="skin-cat-pill ${cat.id === activeSkinCategory ? 'active' : ''}" data-cat-id="${cat.id}">
+            <span>${cat.icon} ${escapeHtml(cat.shortLabel || cat.name)}</span>
+            <span class="skin-cat-count">${count}</span>
+          </button>
+        `;
+      }).join('');
+      catTabsEl.querySelectorAll('.skin-cat-pill').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeSkinCategory = btn.dataset.catId || 'all';
+          renderSkinModal();
+        });
+      });
+    }
+
+    if (btnRandom) {
+      btnRandom.textContent = activeSkinCategory === 'tamquoc'
+        ? '🎲 Ngẫu nhiên Tam Quốc'
+        : activeSkinCategory === 'greek'
+          ? '🎲 Ngẫu nhiên Hy Lạp'
+          : '🎲 Ngẫu nhiên';
+    }
+
     const currentSkin = selectedHorseSkins[activeSkinHorseIdx] || 'default';
-    gridEl.innerHTML = Art.HORSE_SKINS.map((s) => {
-      const isSelected = s.id === currentSkin;
-      const artHTML = s.card
-        ? `<img class="skin-card-art" src="${s.card}" alt="${s.name}" />`
-        : `<div class="skin-card-default-wrap">
-             <img src="${Art.getSkinPreviewSrc('default', color)}" alt="Tết Cổ Truyền" />
-             <span style="font-size:10px;font-weight:900;color:#B81D24;">TẾT CỔ TRUYỀN</span>
-           </div>`;
-      return `
-        <button type="button" class="skin-card-btn ${isSelected ? 'selected' : ''}" data-skin-id="${s.id}">
-          ${artHTML}
-          <span class="skin-card-title">${s.name}</span>
-          <span class="skin-card-sub">${s.title}</span>
-        </button>
-      `;
-    }).join('');
+    if (activeSkinCategory === 'all') {
+      const sections = [
+        { id: 'tamquoc', title: '🐉 Danh Mã Tam Quốc', badge: '8 Danh Mã • Đủ 5 Động Tác' },
+        { id: 'greek',   title: '⚡ Thần Thoại Hy Lạp', badge: '8 Thần Mã • Thẻ Minh Họa' },
+        { id: 'tet',     title: '🧧 Tết Cổ Truyền',     badge: 'Cổ Điển Việt Nam' },
+      ];
+      gridEl.innerHTML = sections.map((sec) => {
+        const items = Art.HORSE_SKINS.filter((s) => s.category === sec.id);
+        if (!items.length) return '';
+        return `
+          <div class="skin-section-header">
+            <span>${sec.title}</span>
+            <span class="skin-section-badge">${sec.badge}</span>
+          </div>
+          ${items.map((s) => buildSkinCardHTML(s, currentSkin, color)).join('')}
+        `;
+      }).join('');
+    } else {
+      const filtered = Art.HORSE_SKINS.filter((s) => s.category === activeSkinCategory);
+      gridEl.innerHTML = filtered.map((s) => buildSkinCardHTML(s, currentSkin, color)).join('');
+    }
 
     gridEl.querySelectorAll('.skin-card-btn').forEach((btn) => {
+      const skinId = btn.dataset.skinId;
       btn.addEventListener('click', () => {
-        const picked = btn.dataset.skinId;
-        selectedHorseSkins[activeSkinHorseIdx] = picked;
+        selectedHorseSkins[activeSkinHorseIdx] = skinId;
         saveAndSyncSkins();
-        if (picked !== 'default') window.SFX.exitYard(picked);
+        if (skinId !== 'default') window.SFX.exitYard(skinId);
       });
     });
+
+    renderStableModalPane(color);
   }
 
-  document.getElementById('btn-open-skins-home')?.addEventListener('click', () => openSkinModal(0));
-  document.getElementById('btn-open-skins-lobby')?.addEventListener('click', () => openSkinModal(0));
+  document.querySelectorAll('#skin-mode-tabs .skin-mode-tab').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      setSkinModalMode(btn.dataset.skinMode);
+      renderSkinModal();
+    });
+  });
+
+  document.getElementById('btn-open-skins-home')?.addEventListener('click', () => openSkinModal(0, 'horses'));
+  document.getElementById('btn-open-skins-lobby')?.addEventListener('click', () => openSkinModal(0, 'horses'));
   document.getElementById('btn-close-skins')?.addEventListener('click', () => skinModal.classList.add('hidden'));
   document.getElementById('btn-save-skins')?.addEventListener('click', () => {
     skinModal.classList.add('hidden');
@@ -405,18 +764,51 @@
     showToast(`✨ Đã áp dụng skin ${Art.getSkinMeta(pick).name} cho cả 4 ngựa!`);
   });
   document.getElementById('btn-skin-random')?.addEventListener('click', () => {
-    const greekOnly = validSkinIds.filter((id) => id !== 'default');
-    selectedHorseSkins = [0, 1, 2, 3].map(() => greekOnly[Math.floor(Math.random() * greekOnly.length)]);
+    let pool;
+    if (activeSkinCategory === 'tamquoc') {
+      pool = Art.HORSE_SKINS.filter((s) => s.category === 'tamquoc').map((s) => s.id);
+    } else if (activeSkinCategory === 'greek') {
+      pool = Art.HORSE_SKINS.filter((s) => s.category === 'greek').map((s) => s.id);
+    } else if (activeSkinCategory === 'tet') {
+      pool = ['default'];
+    } else {
+      pool = validSkinIds.filter((id) => id !== 'default');
+    }
+    selectedHorseSkins = [0, 1, 2, 3].map(() => pool[Math.floor(Math.random() * pool.length)]);
     saveAndSyncSkins();
+    const label = activeSkinCategory === 'tamquoc'
+      ? 'Tam Quốc'
+      : activeSkinCategory === 'greek'
+        ? 'Thần Thoại Hy Lạp'
+        : 'Chiến Mã';
+    showToast(`🎲 Đã chọn ngẫu nhiên đội hình ${label}!`);
+  });
+
+  document.getElementById('btn-stable-random')?.addEventListener('click', () => {
+    const tqStables = (Art.STABLE_SKINS || []).filter((s) => s.category === 'tamquoc').map((s) => s.id);
+    if (!tqStables.length) return;
+    const others = tqStables.filter((id) => id !== selectedStableSkin);
+    const pool = others.length ? others : tqStables;
+    selectedStableSkin = pool[Math.floor(Math.random() * pool.length)];
+    saveAndSyncSkins();
+    showToast(`🏯 Đã chọn chuồng ${Art.getStableMeta(selectedStableSkin).name}!`);
   });
 
   renderSkinMiniStrips();
+  renderStableMiniBars();
 
   // ==================== ROOM ACTIONS ====================
   function getPlayerProfile() {
     const name = inputName.value.trim() || 'Người chơi';
     localStorage.setItem('ccn_name', name);
-    return { playerId, name, avatar: selectedAvatar, horseSkins: selectedHorseSkins };
+    return {
+      playerId,
+      name,
+      avatar: selectedAvatar,
+      horseSkins: selectedHorseSkins,
+      stableSkin: selectedStableSkin,
+      preferredColor: selectedPreferredColor,
+    };
   }
 
   document.getElementById('btn-create-room').addEventListener('click', () => {
@@ -438,11 +830,41 @@
   });
 
   function doLeaveRoom() {
+    const leavingCode = currentRoom?.code;
     currentRoom = null;
+    displayRoom = null;
+    animQueue.length = 0;
+    activeHopAnim = null;
+    isAnimBusy = false;
     victoryShownForWinner = null;
+    lastTetGridSig = '';
+    playerBubbles.forEach((v) => clearTimeout(v.timer));
+    playerBubbles.clear();
+
+    if (leavingCode) {
+      socket.emit('room:leave', { roomCode: leavingCode, playerId });
+    }
+
+    document.getElementById('victory-modal')?.classList.add('hidden');
+    document.getElementById('chat-popover')?.classList.add('hidden');
+    document.getElementById('log-popover')?.classList.add('hidden');
+    document.getElementById('dice-center-overlay')?.classList.add('hidden');
+    document.getElementById('signboard-title').textContent = 'CỜ CÁ NGỰA • TẾT CỔ TRUYỀN';
+    inputRoomCode.value = '';
     window.history.replaceState({}, '', window.location.pathname);
     switchScreen('home');
-    window.location.reload();
+    document.getElementById('btn-stable-random')?.addEventListener('click', () => {
+    const tqStables = (Art.STABLE_SKINS || []).filter((s) => s.category === 'tamquoc').map((s) => s.id);
+    if (!tqStables.length) return;
+    const others = tqStables.filter((id) => id !== selectedStableSkin);
+    const pool = others.length ? others : tqStables;
+    selectedStableSkin = pool[Math.floor(Math.random() * pool.length)];
+    saveAndSyncSkins();
+    showToast(`🏯 Đã chọn chuồng ${Art.getStableMeta(selectedStableSkin).name}!`);
+  });
+
+  renderSkinMiniStrips();
+    renderStableMiniBars();
   }
 
   function doToggleMute() {
@@ -554,27 +976,34 @@
       : 'Đang chờ chủ phòng bắt đầu ván đấu...';
 
     const slotsEl = document.getElementById('lobby-slots');
+    const isClassic4 = room.settings.maxPlayers <= 4;
+    const slotInfoList = isClassic4 ? CLASSIC4_SLOT_INFO : OCTAGON8_SLOT_INFO;
     let html = '';
     for (let s = 0; s < room.settings.maxPlayers; s++) {
       const p = room.players.find((pl) => pl.slot === s);
+      const sInfo = slotInfoList[s] || { label: `Chỗ #${s + 1}`, corner: '', hex: '#8B4E1E', tetColor: null };
       if (p) {
         const canRemove = isHost && p.id !== room.hostId;
+        const canSwapWithBot = p.isBot;
         html += `
-          <div class="slot-card">
+          <div class="slot-card ${canSwapWithBot ? 'swappable' : ''}" ${canSwapWithBot ? `data-pick-slot="${s}" title="Bấm để đổi sang ${sInfo.label}"` : ''}>
             <div class="portrait-badge" style="background:${p.meta.color}">${s + 1}</div>
             ${canRemove ? `<button class="slot-remove" data-remove="${p.id}" title="Xóa">×</button>` : ''}
             <div class="slot-portrait">${resolveAvatarSVG(p.avatar, p.slot)}</div>
             <div style="font-size:12px;font-weight:900;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" class="text-stroke-sm">
               ${escapeHtml(p.name)} ${p.id === room.hostId ? '👑' : ''}
             </div>
-            <span class="coin-pill">${p.isBot ? '🤖 Bot AI' : (p.id === playerId ? '👤 Bạn' : '✅ Sẵn sàng')}</span>
+            <span class="slot-color-tag" style="background:${p.meta.color};">${sInfo.label}${isClassic4 ? ` • ${sInfo.corner}` : ''}</span>
+            <span class="coin-pill">${p.isBot ? '🤖 Bot (Bấm đổi chỗ)' : (p.id === playerId ? '👤 Vị trí của bạn' : '✅ Sẵn sàng')}</span>
           </div>
         `;
       } else {
         html += `
-          <div class="slot-card empty">
-            <div style="font-size:22px;opacity:0.65;">🪑</div>
-            <div style="font-size:12px;font-weight:800;">Chỗ #${s + 1}</div>
+          <div class="slot-card empty" data-pick-slot="${s}" title="Bấm để chuyển sang ${sInfo.label}">
+            <div class="portrait-badge" style="background:${sInfo.hex}">${s + 1}</div>
+            <span class="slot-color-tag" style="background:${sInfo.hex};">${sInfo.label}</span>
+            <div style="font-size:11px;font-weight:800;color:#4A2511;">${sInfo.corner}</div>
+            <div style="font-size:10.5px;font-weight:900;color:#B81D24;">👆 Bấm chọn màu này</div>
           </div>
         `;
       }
@@ -582,13 +1011,34 @@
     slotsEl.innerHTML = html;
 
     slotsEl.querySelectorAll('[data-remove]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
         socket.emit('room:removePlayer', { roomCode: room.code, playerId, targetId: btn.dataset.remove });
+      });
+    });
+
+    slotsEl.querySelectorAll('[data-pick-slot]').forEach((card) => {
+      card.addEventListener('click', () => {
+        const targetSlot = Number(card.dataset.pickSlot);
+        const sInfo = slotInfoList[targetSlot];
+        socket.emit('room:changeSlot', { roomCode: room.code, playerId, targetSlot }, (res) => {
+          if (!res?.ok) {
+            if (res?.error) showToast(res.error);
+            return;
+          }
+          if (sInfo?.tetColor && validColorKeys.includes(sInfo.tetColor)) {
+            selectedPreferredColor = sInfo.tetColor;
+            localStorage.setItem('ccn_pref_color_v1', selectedPreferredColor);
+            renderHomeColorPicker();
+          }
+          showToast(`🎨 Đã chuyển sang ${sInfo?.label || `Chỗ #${targetSlot + 1}`}!`);
+        });
       });
     });
 
     renderChatFeed('lobby-chat-feed', room);
     renderSkinMiniStrips();
+    renderStableMiniBars();
   }
 
   // ==================== BOARD GEOMETRY ====================
@@ -610,8 +1060,8 @@
     const stableAngle = ((slot * 7 + 3.5) / 56) * Math.PI * 2 - Math.PI / 2;
     const stX = cx + Math.cos(stableAngle) * 282;
     const stY = cy + Math.sin(stableAngle) * 282;
-    const spread = totalHorses <= 2 ? [-15, 15] : totalHorses === 3 ? [-20, 0, 20] : [-23, -8, 8, 23];
-    return { x: stX + (spread[horseId] || 0), y: stY + 7 };
+    const spread = totalHorses <= 2 ? [-17, 17] : totalHorses === 3 ? [-22, 0, 22] : [-26, -9, 9, 26];
+    return { x: stX + (spread[horseId] || 0), y: stY + 8 };
   }
 
   function gridToXY(gx, gy) {
@@ -693,8 +1143,22 @@
     if (!grid) return;
     const activePlayer = room.players[room.turnIndex];
     const activeSlot = activePlayer ? activePlayer.slot : -1;
-    const sig = `${room.settings.safeZones ? 'S1' : 'S0'}_${activeSlot}`;
-    if (lastTetGridSig === sig && grid.childElementCount > 0) return;
+    const stableSig = [0, 1, 2, 3]
+      .map((s) => {
+        const pl = room.players.find((p) => p.slot === s);
+        if (!pl) return 'default';
+        const fallback = pl.id === playerId ? selectedStableSkin : 'default';
+        return pl.stableSkin || fallback;
+      })
+      .join(',');
+    const sig = `${room.settings.safeZones ? 'S1' : 'S0'}_${stableSig}`;
+
+    if (lastTetGridSig === sig && grid.childElementCount > 0) {
+      grid.querySelectorAll('.tet-stable').forEach((el) => {
+        el.classList.toggle('active-stable', Number(el.dataset.slot) === activeSlot);
+      });
+      return;
+    }
     lastTetGridSig = sig;
 
     const safeSet = new Set(room.boardConfig.safeTiles || []);
@@ -713,12 +1177,24 @@
 
     const parts = [];
 
-    // 1. 4 Corner Stables (each 6×6 cells = 40% × 40%)
+    // 1. 4 Corner Stables (each 6×6 cells = 40% × 40%, supporting custom animated Stable Skins per player!)
     TET_STABLE_ORIGINS.forEach((st, slot) => {
       const isActive = slot === activeSlot;
+      const slotPlayer = room.players.find((p) => p.slot === slot);
+      const localFallback = slotPlayer?.id === playerId ? selectedStableSkin : 'default';
+      const slotStableId = slotPlayer?.stableSkin || localFallback || 'default';
+      const stableMeta = Art.getStableMeta(slotStableId);
+      const baseSrc = Art.getStableBaseSrc(slotStableId, st.color);
+      const vfx = stableMeta.vfxOverlay;
       parts.push(`
-        <div class="tet-stable tet-stable-${st.color} ${isActive ? 'active-stable' : ''}" style="left:${st.left}%;top:${st.top}%;">
-          <img src="/assets/tet/board/stable_${st.color}.png" alt="Chuồng ${st.color}" />
+        <div class="tet-stable tet-stable-${st.color} ${isActive ? 'active-stable' : ''}" data-slot="${slot}" style="left:${st.left}%;top:${st.top}%;">
+          <img class="tet-stable-base" src="${baseSrc}" alt="Chuồng ${st.color}" decoding="async" />
+          ${vfx ? `
+            <div class="tet-stable-vfx-clip">
+              <img class="tet-stable-vfx-sheet" src="${vfx.src}" alt=""
+                style="width:${vfx.frames * 100}%;animation:sheetPlay ${vfx.duration}s steps(${vfx.frames}, end) infinite;" />
+            </div>
+          ` : ''}
         </div>
       `);
     });
@@ -726,20 +1202,20 @@
     // 2. 56 Outer Track Tiles (exact 15×15 grid cells)
     const cellPct = 100 / 15;
     CLASSIC_56_TRACK.forEach(([r, c], idx) => {
-      let src = '/assets/tet/board/tile_normal.png';
+      let src = '/assets/tet/board/tile_normal.webp';
       let extraClass = '';
       if (startTileMap[idx]) {
-        src = `/assets/tet/board/tile_start_${startTileMap[idx]}.png`;
+        src = `/assets/tet/board/tile_start_${startTileMap[idx]}.webp`;
         extraClass = 'tile-start';
       } else if (doorTileMap[idx]) {
-        src = `/assets/tet/board/tile_goal_${doorTileMap[idx]}.png`;
+        src = `/assets/tet/board/tile_goal_${doorTileMap[idx]}.webp`;
         extraClass = 'tile-door';
       } else if (room.settings.safeZones && safeSet.has(idx)) {
-        src = '/assets/tet/board/tile_safe_mai.png';
+        src = '/assets/tet/board/tile_safe_mai.webp';
         extraClass = 'tile-safe';
       }
       parts.push(`
-        <img class="tet-tile ${extraClass}" src="${src}" alt="Ô ${idx + 1}"
+        <img class="tet-tile ${extraClass}" src="${src}" alt="Ô ${idx + 1}" decoding="async"
           style="left:${(c * cellPct).toFixed(4)}%;top:${(r * cellPct).toFixed(4)}%;width:${cellPct.toFixed(4)}%;height:${cellPct.toFixed(4)}%;" />
       `);
     });
@@ -751,7 +1227,7 @@
       cells.forEach(([r, c], sIdx) => {
         const num = sIdx + 1;
         parts.push(`
-          <img class="tet-tile tile-home" src="/assets/tet/board/tile_home_${color}_${num}.png" alt="Bậc ${num}"
+          <img class="tet-tile tile-home" src="/assets/tet/board/tile_home_${color}_${num}.webp" alt="Bậc ${num}" decoding="async"
             style="left:${(c * cellPct).toFixed(4)}%;top:${(r * cellPct).toFixed(4)}%;width:${cellPct.toFixed(4)}%;height:${cellPct.toFixed(4)}%;" />
         `);
       });
@@ -759,7 +1235,7 @@
 
     // 4. Center Trống Đồng at (7, 7)
     parts.push(`
-      <img class="tet-center-drum" src="/assets/tet/board/board_center_drum.png" alt="Trống đồng trung tâm" />
+      <img class="tet-center-drum" src="/assets/tet/board/board_center_drum.webp" alt="Trống đồng trung tâm" decoding="async" />
     `);
 
     grid.innerHTML = parts.join('');
@@ -819,7 +1295,7 @@
           dot.className = 'move-target-dot';
           dot.style.left = `${dest.left}%`;
           dot.style.top = `${dest.top}%`;
-          dot.innerHTML = '<img src="/assets/tet/board/vfx_target_mai.png" alt="Ô đích" />';
+          dot.innerHTML = '<img src="/assets/tet/board/vfx_target_mai.webp" alt="Ô đích" />';
           dot.addEventListener('click', () => {
             if (isAnimBusy || activeHopAnim) return;
             socket.emit('game:move', { roomCode: room.code, playerId, horseId: m.horseId }, (res) => {
@@ -850,6 +1326,8 @@
     });
     const activeKeys = new Set();
 
+    const isMobile = isMobileBoardView();
+
     for (const item of list) {
       const { player, horse, coords, stackIdx, key } = item;
       const horseKey = `${player.id}_${horse.id}`;
@@ -859,8 +1337,9 @@
       let ox = 0, oy = 0;
       if (totalAtKey > 1) {
         const angle = (stackIdx / totalAtKey) * Math.PI * 2;
-        ox = Math.cos(angle) * 1.3;
-        oy = Math.sin(angle) * 1.3;
+        const spread = isMobile ? 1.9 : 1.6;
+        ox = Math.cos(angle) * spread;
+        oy = Math.sin(angle) * spread;
       }
 
       let token = existingTokens.get(horseKey);
@@ -892,9 +1371,11 @@
 
       const prog = getEffectiveProgress(player, horse);
       const isInStable = prog === -1;
-      const baseSize = isInStable ? 9.8 : 9.3;
-      // Phối cảnh 3D: quân càng gần phía dưới (trước mặt) càng to hơn
-      const depthScale = 0.93 + 0.15 * (coords.top / 100);
+      const baseSize = isMobile
+        ? (isInStable ? 13.8 : 14.6)
+        : (isInStable ? 12.6 : 13.0);
+      // Trên điện thoại bàn cờ phẳng 2D nên quân cờ to rõ đồng đều cả trên lẫn dưới; trên desktop giữ phối cảnh 3D
+      const depthScale = isMobile ? 1 : (0.95 + 0.12 * (coords.top / 100));
       const sizePct = +(baseSize * depthScale).toFixed(2);
       token.style.width = `${sizePct}%`;
       token.style.height = `${sizePct}%`;
@@ -914,16 +1395,20 @@
       const spriteState = isThisHorseHopping ? 'hop' : 'idle';
 
       const desiredFacing = getHorseDesiredFacing(room, player, horse, prog);
-      // Hướng mặt gốc trong file PNG: default, ares, hades nhìn sang phải ('right'); 6 skin Hy Lạp còn lại nhìn sang trái ('left')
+      // Hướng mặt gốc trong file PNG: default, ares, hades nhìn sang phải ('right'); các skin Hy Lạp & Tam Quốc còn lại nhìn sang trái ('left')
       const naturalFacing = (horseSkin === 'default' || horseSkin === 'ares' || horseSkin === 'hades') ? 'right' : 'left';
       const flipX = desiredFacing !== naturalFacing ? -1 : 1;
+      const skinMeta = Art.getSkinMeta(horseSkin);
+      const vScale = skinMeta.visualScale || 1;
+      const footShift = skinMeta.footOffsetPct || 0;
+      const spriteTransform = `translateY(${footShift}%) scale(${(flipX * vScale).toFixed(3)}, ${vScale.toFixed(3)})`;
 
       const isActiveWaitTurn = room.status === 'playing' && room.currentTurnPlayerId === player.id && room.turnPhase === 'roll';
       const isHovered = hoveredHorseKey === horseKey;
       const animType = isThisHorseHopping
         ? 'hop'
         : ((isSelectable || isHovered) ? 'idle_selected' : (isActiveWaitTurn ? 'idle_wait' : 'idle'));
-      const visualSig = `${horseSkin}|${spriteState}|${animType}|${isSelectable ? 1 : 0}|${flipX}`;
+      const visualSig = `${horseSkin}|${spriteState}|${animType}|${isSelectable ? 1 : 0}|${flipX}|${vScale}`;
 
       if (token.dataset.visualSig !== visualSig) {
         token.dataset.visualSig = visualSig;
@@ -934,17 +1419,18 @@
         let horseVisualHTML = '';
         if (greekSheet) {
           horseVisualHTML = `
-            <div class="horse-sprite-clip" style="transform:scaleX(${flipX});">
+            <div class="horse-sprite-clip" style="transform:${spriteTransform};">
               <img class="horse-sprite-sheet" src="${greekSheet.src}" alt="Ngựa"
                 style="width:${greekSheet.frames * 100}%;animation:sheetPlay ${greekSheet.duration}s steps(${greekSheet.frames}, end) infinite;" />
             </div>
           `;
         } else {
-          horseVisualHTML = `<img class="piece-horse-img" src="${Art.getHorseImgSrc(player, spriteState, horseSkin)}" alt="Ngựa" style="transform:scaleX(${flipX});" />`;
+          horseVisualHTML = `<img class="piece-horse-img" src="${Art.getHorseImgSrc(player, spriteState, horseSkin)}" alt="Ngựa" style="transform:${spriteTransform};" />`;
         }
 
         token.innerHTML = `
-          ${isSelectable ? '<img class="piece-highlight-mai" src="/assets/tet/board/vfx_highlight_mai.png" alt="" />' : ''}
+          ${isSelectable ? '<img class="piece-highlight-mai" src="/assets/tet/board/vfx_highlight_mai.webp" alt="" />' : ''}
+          <span class="piece-foot-shadow"></span>
           ${horseVisualHTML}
         `;
       }
@@ -972,6 +1458,7 @@
     }
 
     const svg = document.getElementById('board-svg');
+    svg.setAttribute('viewBox', isMobileBoardView() ? '12 12 616 616' : '0 0 640 640');
     svg.innerHTML = '';
 
     const defs = svgEl('defs', {}, svg);
@@ -1036,16 +1523,22 @@
       const isTurn = pl && pl.id === room.currentTurnPlayerId;
 
       const stG = svgEl('g', { transform: `translate(${stX}, ${stY})`, opacity: pl ? '1' : '0.4' }, svg);
+      const stMeta = Art.getStableMeta(pl?.stableSkin || 'default');
+      const isCustomStable = stMeta.id !== 'default';
       svgEl('rect', {
         x: -44, y: -26, width: 88, height: 52, rx: 14,
-        fill: pal.light, stroke: isTurn ? '#F59E0B' : '#522E14', 'stroke-width': isTurn ? 4 : 2.8,
+        fill: isCustomStable ? '#FFF6D6' : pal.light,
+        stroke: isTurn ? '#F59E0B' : (isCustomStable ? '#D49B35' : '#522E14'),
+        'stroke-width': isTurn ? 4 : (isCustomStable ? 3.4 : 2.8),
       }, stG);
       // Colored top bar
       svgEl('rect', { x: -42, y: -24, width: 84, height: 15, rx: 8, fill: pal.color }, stG);
       const nm = svgEl('text', {
         x: 0, y: -13, 'text-anchor': 'middle', 'font-size': '10.5', 'font-weight': '900', fill: '#FFFFFF',
       }, stG);
-      nm.textContent = pl ? pl.name.slice(0, 8) : `Trống #${s + 1}`;
+      const crest = stMeta.crest || '';
+      const rawName = pl ? pl.name.slice(0, crest ? 6 : 8) : `Trống #${s + 1}`;
+      nm.textContent = crest ? `${crest} ${rawName}` : rawName;
     }
 
     // 56 Outer Track Tiles
@@ -1220,11 +1713,21 @@
       const minWinProg = room.boardConfig.trackLen + room.boardConfig.homeSteps - room.settings.horsesPerPlayer;
       const isFinished = prog >= minWinProg;
       const isOctagon = room.boardConfig.mode === 'octagon8';
+      const isMobile = isMobileBoardView();
       const size = isFinished
-        ? 44
+        ? (isMobile ? 56 : 52)
         : prog === -1
-          ? (isOctagon ? 44 : 62)
-          : (isOctagon ? 58 : 68);
+          ? (isOctagon ? (isMobile ? 56 : 52) : 74)
+          : (isOctagon ? (isMobile ? 78 : 72) : 82);
+
+      // Elliptical ground contact shadow pinned to tile floor (shrinks subtly mid-hop!)
+      svgEl('ellipse', {
+        cx: pt.x + ox,
+        cy: pt.y + oy + size * 0.11,
+        rx: +(size * 0.28 * (midHop ? 0.74 : 1)).toFixed(1),
+        ry: +(size * 0.10 * (midHop ? 0.74 : 1)).toFixed(1),
+        fill: midHop ? 'rgba(28, 10, 2, 0.24)' : 'rgba(28, 10, 2, 0.40)',
+      }, layer);
 
       const g = svgEl('g', {
         class: `horse-token ${isSelectable ? 'horse-selectable' : ''}`,
@@ -1241,15 +1744,19 @@
         }, g);
       }
 
-      // Render large crisp PNG Horse sprite (with per-horse Greek/Tết skin)
+      // Render large crisp PNG Horse sprite (with per-horse Tam Quốc/Greek/Tết skin & equalized visual scale)
       const localOctFallback = player.id === playerId ? selectedHorseSkins[horse.id] : 'default';
       const octSkin = horse.skin || player.horseSkins?.[horse.id] || localOctFallback || 'default';
+      const octMeta = Art.getSkinMeta(octSkin);
+      const octScale = octMeta.visualScale || 1;
+      const octFoot = (octMeta.footOffsetPct || 0) / 100;
+      const drawSize = +(size * octScale).toFixed(1);
       svgEl('image', {
         href: Art.getHorseImgSrc(player, midHop ? 'hopping' : 'idle', octSkin),
-        x: -size / 2,
-        y: -size * 0.64,
-        width: size,
-        height: size,
+        x: -drawSize / 2,
+        y: -drawSize * (0.64 - octFoot * 0.6),
+        width: drawSize,
+        height: drawSize,
         preserveAspectRatio: 'xMidYMid meet',
       }, g);
 
@@ -1265,7 +1772,7 @@
   }
 
   // ==================== IN-GAME HUD, PORTRAIT CARDS & CHAT ====================
-  function renderGameUI(room) {
+  function renderGameUI(room, refreshChat = true) {
     document.getElementById('signboard-title').textContent = `CỜ CÁ NGỰA • ${room.settings.maxPlayers} NGƯỜI`;
     document.getElementById('game-room-code').textContent = room.code;
 
@@ -1295,7 +1802,7 @@
     const logFeed = document.getElementById('game-log-feed');
     logFeed.innerHTML = room.logs.map((l) => `<div class="log-item">${l.html}</div>`).join('');
 
-    renderChatFeed('game-chat-feed', room);
+    if (refreshChat) renderChatFeed('game-chat-feed', room);
     renderBoard(room);
 
     // Victory Modal
@@ -1511,10 +2018,12 @@
             ${resolveAvatarSVG(p.avatar, p.slot)}
             <div class="portrait-name-tag">${escapeHtml(p.name)} ${p.isBot ? '🤖' : ''}</div>
           </div>
-          <div class="coin-pill">
-            <span>🪙</span>
-            <span>${(p.coins || 1000).toLocaleString('en-US')}</span>
-            <span style="opacity:0.85;">• 🏁${p.finishedCount}/${room.settings.horsesPerPlayer}</span>
+          <div class="portrait-meta">
+            <div class="portrait-mobile-name">${escapeHtml(p.name)}${p.isBot ? ' 🤖' : ''}</div>
+            <div class="coin-pill">
+              <span>🏁${p.finishedCount}/${room.settings.horsesPerPlayer}</span>
+              <span style="opacity:0.85;">• 🪙${(p.coins || 1000).toLocaleString('en-US')}</span>
+            </div>
           </div>
         </div>
       </div>
@@ -1522,30 +2031,32 @@
   }
 
   function renderCornerPortraits(room) {
-    const leftCol = document.getElementById('corner-col-left');
-    const rightCol = document.getElementById('corner-col-right');
-    if (!leftCol || !rightCol) return;
+    const qTL = document.getElementById('corner-quad-tl');
+    const qTR = document.getElementById('corner-quad-tr');
+    const qBL = document.getElementById('corner-quad-bl');
+    const qBR = document.getElementById('corner-quad-br');
+    if (!qTL || !qTR || !qBL || !qBR) return;
 
     const isOctagon = room.boardConfig.mode === 'octagon8';
-    const isCompact = room.players.length > 4;
+    const isCompact = room.players.length > 4 || isOctagon;
+    document.querySelector('.arena-main')?.classList.toggle('is-8p', isCompact);
 
-    // Order players into left & right corner columns matching board geometry
-    let leftSlots, rightSlots;
-    if (!isOctagon) {
-      // Classic 4: Slot 0 (TL) & Slot 3 (BL) on left; Slot 1 (TR) & Slot 2 (BR) on right
-      leftSlots = [0, 3];
-      rightSlots = [1, 2];
-    } else {
-      // Octagon 8: Left side top->bottom (7, 6, 5, 4); Right side top->bottom (0, 1, 2, 3)
-      leftSlots = [7, 6, 5, 4];
-      rightSlots = [0, 1, 2, 3];
-    }
+    // Map each quadrant directly to its adjacent corner on the board
+    const tlSlots = isOctagon ? [7, 6] : [0];
+    const trSlots = isOctagon ? [0, 1] : [1];
+    const blSlots = isOctagon ? [5, 4] : [3];
+    const brSlots = isOctagon ? [2, 3] : [2];
 
-    const leftPlayers = leftSlots.map((s) => room.players.find((p) => p.slot === s)).filter(Boolean);
-    const rightPlayers = rightSlots.map((s) => room.players.find((p) => p.slot === s)).filter(Boolean);
+    const renderQuad = (slots, side) => slots
+      .map((s) => room.players.find((p) => p.slot === s))
+      .filter(Boolean)
+      .map((p) => buildPortraitCardHTML(p, room, side, isCompact))
+      .join('');
 
-    leftCol.innerHTML = leftPlayers.map((p) => buildPortraitCardHTML(p, room, 'left', isCompact)).join('');
-    rightCol.innerHTML = rightPlayers.map((p) => buildPortraitCardHTML(p, room, 'right', isCompact)).join('');
+    qTL.innerHTML = renderQuad(tlSlots, 'left');
+    qTR.innerHTML = renderQuad(trSlots, 'right');
+    qBL.innerHTML = renderQuad(blSlots, 'left');
+    qBR.innerHTML = renderQuad(brSlots, 'right');
   }
 
   function setPlayerBubble(pId, text) {
@@ -1601,11 +2112,13 @@
 
   function triggerGoalSkinVFX(skinId) {
     if (!skinId || skinId === 'default') return;
+    const vfxSrc = Art.getSkinMeta(skinId)?.goalVfx;
+    if (!vfxSrc) return;
     const layer = document.getElementById('emote-layer');
     if (!layer) return;
     const vfx = document.createElement('img');
     vfx.className = 'goal-skin-vfx';
-    vfx.src = `/assets/skins/goal_vfx/vfx_goal_${skinId}.png`;
+    vfx.src = vfxSrc;
     vfx.alt = '';
     layer.appendChild(vfx);
     setTimeout(() => vfx.remove(), 1100);
@@ -1621,23 +2134,26 @@
     const victimHorse = victimPlayer?.horses?.find((h) => h.id === firstVictim?.horseId);
     const localKickFallback = victimPlayer?.id === playerId ? selectedHorseSkins[firstVictim?.horseId] : 'default';
     const victimSkin = victimHorse?.skin || victimPlayer?.horseSkins?.[firstVictim?.horseId] || localKickFallback || 'default';
+    const victimMeta = Art.getSkinMeta(victimSkin);
+    const kickPx = Math.round(96 * (victimMeta.visualScale || 1));
+    const kickSizeStyle = `width:${kickPx}px;height:${kickPx}px;`;
     const dizzySheet = victimPlayer ? Art.getGreekAnimSheet(victimPlayer, victimSkin, 'dizzy') : null;
     const kickedImgSrc = victimPlayer
       ? Art.getHorseImgSrc(victimPlayer, 'kicked', victimSkin)
-      : '/assets/tet/pieces/horse_red_kicked.png';
+      : '/assets/tet/pieces/horse_red_kicked.webp';
     const kickedVisualHTML = dizzySheet
-      ? `<div class="horse-sprite-clip kick-horse-img">
+      ? `<div class="horse-sprite-clip kick-horse-img" style="${kickSizeStyle}">
            <img class="horse-sprite-sheet" src="${dizzySheet.src}" alt="Ngựa bị đá"
              style="width:${dizzySheet.frames * 100}%;animation:sheetPlay ${dizzySheet.duration}s steps(${dizzySheet.frames}, end) infinite;" />
          </div>`
-      : `<img class="kick-horse-img" src="${kickedImgSrc}" alt="Ngựa bị đá" />`;
+      : `<img class="kick-horse-img" src="${kickedImgSrc}" alt="Ngựa bị đá" style="${kickSizeStyle}" />`;
     const victimLabel = victimPlayer ? `${escapeHtml(victimPlayer.name)} bị đá bay về chuồng!` : 'ĐÁ BAY VỀ CHUỒNG!';
 
     banner.innerHTML = `
       <div class="kick-horse-stage">
-        <img class="kick-impact-bg" src="/assets/tet/board/vfx_impact_burst.png" alt="" />
+        <img class="kick-impact-bg" src="/assets/tet/board/vfx_impact_burst.webp" alt="" />
         ${kickedVisualHTML}
-        <img class="kick-dizzy-stars" src="/assets/tet/board/vfx_stars_dizzy.png" alt="" />
+        <img class="kick-dizzy-stars" src="/assets/tet/board/vfx_stars_dizzy.webp" alt="" />
       </div>
       <div class="kick-banner-text">💥 ${victimLabel}</div>
     `;
@@ -1652,6 +2168,12 @@
   }
 
   function applyRoomState(room) {
+    const hasIncomingChat = Array.isArray(room.chat);
+    if (!hasIncomingChat && currentRoom && currentRoom.code === room.code && Array.isArray(currentRoom.chat)) {
+      room.chat = currentRoom.chat;
+    } else if (!hasIncomingChat) {
+      room.chat = [];
+    }
     currentRoom = room;
     if (room.status === 'lobby') {
       displayRoom = cloneRoom(room);
@@ -1665,22 +2187,13 @@
       return;
     }
 
-    // Đảm bảo khóa & đóng tủ skin ngay khi ván đấu bắt đầu + preload âm thanh tất cả skin trong phòng!
     skinModal?.classList.add('hidden');
-    if (window.SFX?.preloadSkin) {
-      selectedHorseSkins.forEach((s) => window.SFX.preloadSkin(s));
-      (room.players || []).forEach((p) => {
-        (p.horseSkins || []).forEach((s) => window.SFX.preloadSkin(s));
-        (p.horses || []).forEach((h) => window.SFX.preloadSkin(h.skin));
-      });
-    }
     switchScreen('game');
     if (!displayRoom || !isAnimBusy) {
       displayRoom = cloneRoom(room);
-      renderGameUI(displayRoom);
+      renderGameUI(displayRoom, hasIncomingChat);
     } else {
-      // While dice/hop animation is playing, ONLY refresh chat & logs — hold board steady until hop finishes!
-      renderChatFeed('game-chat-feed', room);
+      if (hasIncomingChat) renderChatFeed('game-chat-feed', room);
       const logFeed = document.getElementById('game-log-feed');
       if (logFeed) {
         logFeed.innerHTML = room.logs.map((l) => `<div class="log-item">${l.html}</div>`).join('');
@@ -1762,6 +2275,20 @@
   });
 
   // ==================== SOCKET LISTENERS ====================
+  socket.on('connect', () => {
+    // Tự động kết nối lại vào phòng đang chơi nếu điện thoại vừa chợp tắt màn hình / chuyển mạng
+    if (currentRoom?.code) {
+      socket.emit('room:join', { ...getPlayerProfile(), roomCode: currentRoom.code }, (res) => {
+        if (res?.ok) {
+          applyRoomState(res.room);
+        } else {
+          doLeaveRoom();
+          if (res?.error) showToast(res.error);
+        }
+      });
+    }
+  });
+
   socket.on('room:state', (room) => applyRoomState(room));
 
   socket.on('game:rolled', ({ playerId: rollerId, dice }) => {

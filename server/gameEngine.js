@@ -1,12 +1,12 @@
 const PLAYER_SLOTS = [
-  { slot: 0, color: '#D62828', light: '#FDE0E0', dark: '#9E1B1B', label: 'Đỏ',      avatar: 'avatar_1_boy_red',           horseImg: '/assets/tet/pieces/horse_red_idle.png',    tetColor: 'red' },
-  { slot: 1, color: '#F97316', light: '#FFEDD5', dark: '#9A3412', label: 'Cam',     avatar: 'avatar_09_girl_orange_buns', horseImg: '/assets/horses/horse_orange.png',          tetColor: null },
-  { slot: 2, color: '#F4B942', light: '#FFF5CC', dark: '#C6861A', label: 'Vàng',    avatar: 'avatar_2_girl_yellow',       horseImg: '/assets/tet/pieces/horse_yellow_idle.png', tetColor: 'yellow' },
-  { slot: 3, color: '#1B6B45', light: '#DCF5DF', dark: '#10472D', label: 'Xanh Lá', avatar: 'avatar_4_girl_green',        horseImg: '/assets/tet/pieces/horse_green_idle.png',  tetColor: 'green' },
-  { slot: 4, color: '#06B6D4', light: '#CFFAFE', dark: '#155E75', label: 'Ngọc',    avatar: 'avatar_10_girl_teal_beanie', horseImg: '/assets/horses/horse_teal.png',            tetColor: null },
-  { slot: 5, color: '#2E74B5', light: '#DCEEFF', dark: '#1E4E7E', label: 'Dương',   avatar: 'avatar_3_boy_blue',          horseImg: '/assets/tet/pieces/horse_blue_idle.png',   tetColor: 'blue' },
-  { slot: 6, color: '#8B5CF6', light: '#EDE9FE', dark: '#5B21B6', label: 'Tím',     avatar: 'avatar_08_boy_purple_beanie',horseImg: '/assets/horses/horse_purple.png',          tetColor: null },
-  { slot: 7, color: '#EC4899', light: '#FCE7F3', dark: '#9D174D', label: 'Hồng',    avatar: 'avatar_11_girl_pink_bob',    horseImg: '/assets/horses/horse_pink.png',            tetColor: null },
+  { slot: 0, color: '#D62828', light: '#FDE0E0', dark: '#9E1B1B', label: 'Đỏ',      avatar: 'avatar_1_boy_red',           horseImg: '/assets/tet/pieces/horse_red_idle.webp',    tetColor: 'red' },
+  { slot: 1, color: '#F97316', light: '#FFEDD5', dark: '#9A3412', label: 'Cam',     avatar: 'avatar_09_girl_orange_buns', horseImg: '/assets/horses/horse_orange.webp',          tetColor: null },
+  { slot: 2, color: '#F4B942', light: '#FFF5CC', dark: '#C6861A', label: 'Vàng',    avatar: 'avatar_2_girl_yellow',       horseImg: '/assets/tet/pieces/horse_yellow_idle.webp', tetColor: 'yellow' },
+  { slot: 3, color: '#1B6B45', light: '#DCF5DF', dark: '#10472D', label: 'Xanh Lá', avatar: 'avatar_4_girl_green',        horseImg: '/assets/tet/pieces/horse_green_idle.webp',  tetColor: 'green' },
+  { slot: 4, color: '#06B6D4', light: '#CFFAFE', dark: '#155E75', label: 'Ngọc',    avatar: 'avatar_10_girl_teal_beanie', horseImg: '/assets/horses/horse_teal.webp',            tetColor: null },
+  { slot: 5, color: '#2E74B5', light: '#DCEEFF', dark: '#1E4E7E', label: 'Dương',   avatar: 'avatar_3_boy_blue',          horseImg: '/assets/tet/pieces/horse_blue_idle.webp',   tetColor: 'blue' },
+  { slot: 6, color: '#8B5CF6', light: '#EDE9FE', dark: '#5B21B6', label: 'Tím',     avatar: 'avatar_08_boy_purple_beanie',horseImg: '/assets/horses/horse_purple.webp',          tetColor: null },
+  { slot: 7, color: '#EC4899', light: '#FCE7F3', dark: '#9D174D', label: 'Hồng',    avatar: 'avatar_11_girl_pink_bob',    horseImg: '/assets/horses/horse_pink.webp',            tetColor: null },
 ];
 
 // Bàn cờ chuẩn Việt Nam 15×15: 56 ô đường chạy ngoài (14 ô mỗi góc) + 6 bậc chuồng (1..6)
@@ -20,8 +20,25 @@ const OCTAGON8_SAFE_TILES = new Set([3, 10, 17, 24, 31, 38, 45, 52]);
 const BOT_NAMES = ['Bot Tí', 'Bot Sửu', 'Bot Dần', 'Bot Mão', 'Bot Thìn', 'Bot Tỵ', 'Bot Ngọ', 'Bot Mùi'];
 
 const VALID_HORSE_SKINS = [
-  'default', 'zeus', 'poseidon', 'hades', 'ares', 'athena', 'apollo', 'pegasus', 'troy',
+  'default',
+  // Thần Thoại Hy Lạp (8 skins)
+  'zeus', 'poseidon', 'hades', 'ares', 'athena', 'apollo', 'pegasus', 'troy',
+  // Tam Quốc Diễn Nghĩa (8 skins)
+  'xichtho', 'khongminh', 'dichlo', 'tuyetanh', 'quancong', 'trieuvan', 'traohoang', 'nguachien',
 ];
+
+const VALID_STABLE_SKINS = [
+  'default',
+  'ho_lao_quan',
+  'thuy_trai_xich_bich',
+  'ngoa_long',
+  'dong_tuoc_dai',
+];
+
+function sanitizeStableSkin(skin) {
+  const val = typeof skin === 'string' ? skin.trim().toLowerCase() : 'default';
+  return VALID_STABLE_SKINS.includes(val) ? val : 'default';
+}
 
 function sanitizeHorseSkins(skins) {
   const arr = Array.isArray(skins) ? skins : [];
@@ -51,16 +68,56 @@ function getBoardConfig(settings) {
   };
 }
 
+const COLOR_TO_CLASSIC4_SLOT = {
+  red: 0,
+  blue: 1,
+  yellow: 2,
+  green: 3,
+};
+
+const COLOR_TO_OCTAGON8_SLOT = {
+  red: 0,
+  yellow: 2,
+  green: 3,
+  blue: 5,
+};
+
+function resolvePreferredSlot(maxPlayers, preferredColor, preferredSlot, takenSet = new Set()) {
+  if (Number.isInteger(preferredSlot) && preferredSlot >= 0 && preferredSlot < maxPlayers && !takenSet.has(preferredSlot)) {
+    return preferredSlot;
+  }
+  const colorKey = typeof preferredColor === 'string' ? preferredColor.trim().toLowerCase() : 'yellow';
+  const map = maxPlayers <= 4 ? COLOR_TO_CLASSIC4_SLOT : COLOR_TO_OCTAGON8_SLOT;
+  const mapped = map[colorKey];
+  if (Number.isInteger(mapped) && mapped >= 0 && mapped < maxPlayers && !takenSet.has(mapped)) {
+    return mapped;
+  }
+  // Ưu tiên chuồng Vàng (slot 2) nếu còn trống, sau đó lấy slot trống đầu tiên
+  if (2 < maxPlayers && !takenSet.has(2)) return 2;
+  for (let i = 0; i < maxPlayers; i++) {
+    if (!takenSet.has(i)) return i;
+  }
+  return -1;
+}
+
 function createRoom(code, hostPlayer) {
   const settings = {
     maxPlayers: 4,
     horsesPerPlayer: 4,
-    diceCount: 2,
+    diceCount: 1, // Phòng tối đa 4 người mặc định đổ 1 viên xúc xắc
     turnSeconds: 20,
     safeZones: false, // Chuẩn truyền thống VN: không có ô bất tử, có thể bật trong Lobby nếu thích
     climbRule: 'step', // 'step' (dịch từng bậc) | 'exact' (đổ đúng số bậc)
     forceSix: false, // Mod vui / test nhanh: người chơi luôn đổ ra 6
   };
+
+  const hostSlot = resolvePreferredSlot(
+    settings.maxPlayers,
+    hostPlayer.preferredColor || 'yellow',
+    hostPlayer.preferredSlot,
+    new Set()
+  );
+  const hostPalette = PLAYER_SLOTS[CLASSIC4_SLOT_MAP[hostSlot % 4]];
 
   return {
     code,
@@ -71,9 +128,10 @@ function createRoom(code, hostPlayer) {
       {
         id: hostPlayer.id,
         name: hostPlayer.name,
-        avatar: hostPlayer.avatar || PLAYER_SLOTS[0].avatar,
+        avatar: hostPlayer.avatar || hostPalette.avatar,
         horseSkins: sanitizeHorseSkins(hostPlayer.horseSkins),
-        slot: 0,
+        stableSkin: sanitizeStableSkin(hostPlayer.stableSkin),
+        slot: hostSlot,
         isBot: false,
         connected: true,
         ready: true,
@@ -111,13 +169,14 @@ function getNextFreeSlot(room) {
   return -1;
 }
 
-function addPlayerToRoom(room, { id, name, avatar, horseSkins, isBot = false }) {
+function addPlayerToRoom(room, { id, name, avatar, horseSkins, stableSkin, preferredColor, preferredSlot, isBot = false }) {
   const existing = room.players.find((p) => p.id === id);
   if (existing) {
     existing.connected = true;
     if (name) existing.name = name;
-    if (room.status === 'lobby' && horseSkins) {
-      existing.horseSkins = sanitizeHorseSkins(horseSkins);
+    if (room.status === 'lobby') {
+      if (horseSkins) existing.horseSkins = sanitizeHorseSkins(horseSkins);
+      if (stableSkin !== undefined) existing.stableSkin = sanitizeStableSkin(stableSkin);
     }
     return { ok: true, player: existing, reconnected: true };
   }
@@ -127,7 +186,10 @@ function addPlayerToRoom(room, { id, name, avatar, horseSkins, isBot = false }) 
   if (room.players.length >= room.settings.maxPlayers) {
     return { ok: false, error: 'Phòng đã đầy!' };
   }
-  const slot = getNextFreeSlot(room);
+  const taken = new Set(room.players.map((p) => p.slot));
+  const slot = isBot
+    ? getNextFreeSlot(room)
+    : resolvePreferredSlot(room.settings.maxPlayers, preferredColor || 'yellow', preferredSlot, taken);
   if (slot === -1) return { ok: false, error: 'Không còn chỗ trống!' };
 
   const meta = getSlotMeta(room, slot);
@@ -136,6 +198,7 @@ function addPlayerToRoom(room, { id, name, avatar, horseSkins, isBot = false }) 
     name: (name || (isBot ? BOT_NAMES[slot] : `Người chơi ${slot + 1}`)).slice(0, 18),
     avatar: avatar || meta.avatar,
     horseSkins: sanitizeHorseSkins(horseSkins),
+    stableSkin: sanitizeStableSkin(stableSkin),
     slot,
     isBot,
     connected: true,
@@ -148,14 +211,43 @@ function addPlayerToRoom(room, { id, name, avatar, horseSkins, isBot = false }) 
   return { ok: true, player, reconnected: false };
 }
 
-function updatePlayerSkins(room, playerId, horseSkins) {
+function updatePlayerSkins(room, playerId, horseSkins, stableSkin) {
   if (room.status !== 'lobby') {
-    return { ok: false, error: 'Đang trong ván đấu, không thể đổi skin ngựa!' };
+    return { ok: false, error: 'Đang trong ván đấu, không thể đổi skin!' };
   }
   const player = room.players.find((p) => p.id === playerId);
   if (!player) return { ok: false, error: 'Không tìm thấy người chơi trong phòng.' };
-  player.horseSkins = sanitizeHorseSkins(horseSkins);
-  return { ok: true, horseSkins: player.horseSkins };
+  if (horseSkins !== undefined) {
+    player.horseSkins = sanitizeHorseSkins(horseSkins);
+  }
+  if (stableSkin !== undefined) {
+    player.stableSkin = sanitizeStableSkin(stableSkin);
+  }
+  return { ok: true, horseSkins: player.horseSkins, stableSkin: player.stableSkin };
+}
+
+function changePlayerSlot(room, playerId, targetSlot) {
+  if (room.status !== 'lobby') {
+    return { ok: false, error: 'Chỉ đổi màu chuồng / vị trí khi đang ở phòng chờ!' };
+  }
+  const s = Number(targetSlot);
+  if (!Number.isInteger(s) || s < 0 || s >= room.settings.maxPlayers) {
+    return { ok: false, error: 'Vị trí chuồng không hợp lệ.' };
+  }
+  const player = room.players.find((p) => p.id === playerId);
+  if (!player) return { ok: false, error: 'Không tìm thấy người chơi.' };
+  if (player.slot === s) return { ok: true, slot: s };
+
+  const occupant = room.players.find((p) => p.slot === s);
+  if (occupant) {
+    if (!occupant.isBot) {
+      return { ok: false, error: 'Chuồng màu này đã có người chơi khác chọn!' };
+    }
+    // Hoán đổi vị trí với Bot
+    occupant.slot = player.slot;
+  }
+  player.slot = s;
+  return { ok: true, slot: s };
 }
 
 function updateSettings(room, patch) {
@@ -167,11 +259,43 @@ function updateSettings(room, patch) {
       if (room.players.length > mp) {
         return { ok: false, error: `Đang có ${room.players.length} người, không thể giảm xuống ${mp}.` };
       }
+      const prevMp = room.settings.maxPlayers;
+      // Ghi nhớ màu hiện tại của từng người trước khi đổi hệ bàn 4 <-> 6/8 để giữ đúng màu chuồng đã chọn!
+      const prevColors = new Map(room.players.map((p) => [p.id, getSlotMeta(room, p.slot).tetColor]));
       room.settings.maxPlayers = mp;
-      // Sắp lại slot cho gọn trong phạm vi mới
-      room.players.forEach((p, idx) => {
-        p.slot = idx;
-      });
+
+      if (patch.diceCount === undefined && prevMp !== mp) {
+        // Phòng tối đa 4 người mặc định 1 viên xúc xắc; phòng 6–8 người mặc định 2 viên
+        room.settings.diceCount = mp <= 4 ? 1 : 2;
+      }
+
+      const assigned = new Set();
+      // Ưu tiên giữ đúng màu/slot cho người thật trước, sau đó tới Bot
+      const ordered = [...room.players].sort((a, b) => Number(a.isBot) - Number(b.isBot));
+      for (const p of ordered) {
+        const prevTetColor = prevColors.get(p.id);
+        let nextSlot = -1;
+        if (prevTetColor) {
+          const map = mp <= 4 ? COLOR_TO_CLASSIC4_SLOT : COLOR_TO_OCTAGON8_SLOT;
+          const cand = map[prevTetColor];
+          if (Number.isInteger(cand) && cand < mp && !assigned.has(cand)) {
+            nextSlot = cand;
+          }
+        }
+        if (nextSlot === -1 && p.slot < mp && !assigned.has(p.slot)) {
+          nextSlot = p.slot;
+        }
+        if (nextSlot === -1) {
+          for (let i = 0; i < mp; i++) {
+            if (!assigned.has(i)) {
+              nextSlot = i;
+              break;
+            }
+          }
+        }
+        p.slot = nextSlot;
+        assigned.add(nextSlot);
+      }
     }
   }
   if (patch.horsesPerPlayer !== undefined) {
@@ -211,13 +335,17 @@ function startGame(room) {
   room.validMoves = [];
   room.bonusStreak = 0;
 
-  // Sắp theo thứ tự slot
+  // Sắp theo thứ tự slot theo chiều kim đồng hồ trên bàn cờ
   room.players.sort((a, b) => a.slot - b.slot);
+  // Chủ phòng luôn được ưu tiên đi lượt đầu tiên (dù chọn chuồng Vàng hay bất kỳ góc nào), sau đó xoay theo chiều kim đồng hồ
+  const hostIdx = room.players.findIndex((p) => p.id === room.hostId);
+  room.turnIndex = hostIdx >= 0 ? hostIdx : 0;
 
   for (const p of room.players) {
     p.finishedCount = 0;
     const skins = sanitizeHorseSkins(p.horseSkins);
     p.horseSkins = skins;
+    p.stableSkin = sanitizeStableSkin(p.stableSkin);
     p.horses = Array.from({ length: room.settings.horsesPerPlayer }, (_, idx) => ({
       id: idx,
       skin: skins[idx] || 'default',
@@ -664,7 +792,7 @@ function chooseBotMove(room) {
 
 function pushLog(room, html) {
   room.logs.unshift({ id: Date.now() + Math.random(), html, time: Date.now() });
-  if (room.logs.length > 30) room.logs.length = 30;
+  if (room.logs.length > 12) room.logs.length = 12;
 }
 
 function escapeHtml(str) {
@@ -677,9 +805,10 @@ function escapeHtml(str) {
   }[m]));
 }
 
-function serializeRoom(room) {
+function serializeRoom(room, opts = {}) {
+  const includeChat = Boolean(opts.includeChat);
   const cfg = getBoardConfig(room.settings);
-  return {
+  const payload = {
     code: room.code,
     status: room.status,
     hostId: room.hostId,
@@ -692,7 +821,17 @@ function serializeRoom(room) {
       safeTiles: Array.from(cfg.safeTiles),
     },
     players: room.players.map((p) => ({
-      ...p,
+      id: p.id,
+      name: p.name,
+      avatar: p.avatar,
+      horseSkins: p.horseSkins,
+      stableSkin: sanitizeStableSkin(p.stableSkin),
+      slot: p.slot,
+      isBot: p.isBot,
+      connected: p.connected,
+      coins: p.coins,
+      horses: p.horses,
+      finishedCount: p.finishedCount,
       meta: getSlotMeta(room, p.slot),
     })),
     turnIndex: room.turnIndex,
@@ -702,19 +841,25 @@ function serializeRoom(room) {
     validMoves: room.validMoves,
     winnerId: room.winnerId,
     turnDeadline: room.turnDeadline,
-    chat: room.chat.slice(-50),
-    logs: room.logs.slice(0, 15),
+    logs: room.logs.slice(0, 10),
   };
+  if (includeChat) {
+    payload.chat = (room.chat || []).slice(-25);
+  }
+  return payload;
 }
 
 module.exports = {
   PLAYER_SLOTS,
   VALID_HORSE_SKINS,
+  VALID_STABLE_SKINS,
   sanitizeHorseSkins,
+  sanitizeStableSkin,
   generateRoomCode,
   getBoardConfig,
   createRoom,
   addPlayerToRoom,
+  changePlayerSlot,
   updatePlayerSkins,
   updateSettings,
   startGame,

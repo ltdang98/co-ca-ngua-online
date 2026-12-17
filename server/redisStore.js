@@ -1,10 +1,12 @@
 const { Redis } = require('@upstash/redis');
 
-const ROOM_TTL_SECONDS = 60 * 60 * 2; // 2 giờ tự hết hạn
+const ROOM_TTL_SECONDS = 60 * 30; // 30 phút tự hết hạn trên Redis
+const REDIS_SAVE_DEBOUNCE_MS = 450; // Gom nhiều cập nhật liên tiếp thành 1 lệnh ghi Redis
 
 class RoomStore {
   constructor() {
     this.memory = new Map();
+    this.pendingSaves = new Map(); // code -> Timeout
     this.redis = null;
 
     if (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN) {
@@ -26,8 +28,17 @@ class RoomStore {
     return `cocangua:room:${roomCode.toUpperCase()}`;
   }
 
+  _cancelPendingSave(code) {
+    const t = this.pendingSaves.get(code);
+    if (t) {
+      clearTimeout(t);
+      this.pendingSaves.delete(code);
+    }
+  }
+
   async get(roomCode) {
-    const code = roomCode.toUpperCase();
+    if (!roomCode) return null;
+    const code = String(roomCode).toUpperCase();
     if (this.memory.has(code)) {
       return this.memory.get(code);
     }
@@ -52,21 +63,34 @@ class RoomStore {
     this.memory.set(code, room);
 
     if (this.redis) {
-      // Lưu snapshot không đồng bộ để không làm chậm lượt chơi
-      this.redis
-        .set(this._key(code), JSON.stringify(room), { ex: ROOM_TTL_SECONDS })
-        .catch((err) => console.error('[Store] Redis set error:', err.message));
+      this._cancelPendingSave(code);
+      const timer = setTimeout(() => {
+        this.pendingSaves.delete(code);
+        const latest = this.memory.get(code);
+        if (!latest) return;
+        this.redis
+          .set(this._key(code), JSON.stringify(latest), { ex: ROOM_TTL_SECONDS })
+          .catch((err) => console.error('[Store] Redis set error:', err.message));
+      }, REDIS_SAVE_DEBOUNCE_MS);
+      if (timer.unref) timer.unref();
+      this.pendingSaves.set(code, timer);
     }
   }
 
   async delete(roomCode) {
-    const code = roomCode.toUpperCase();
+    if (!roomCode) return;
+    const code = String(roomCode).toUpperCase();
+    this._cancelPendingSave(code);
     this.memory.delete(code);
     if (this.redis) {
       this.redis
         .del(this._key(code))
         .catch((err) => console.error('[Store] Redis del error:', err.message));
     }
+  }
+
+  values() {
+    return Array.from(this.memory.values());
   }
 
   listCodes() {
