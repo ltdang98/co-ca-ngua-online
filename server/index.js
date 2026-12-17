@@ -1,6 +1,7 @@
 require('dotenv').config();
 const path = require('path');
 const http = require('http');
+const zlib = require('zlib');
 const express = require('express');
 const { Server } = require('socket.io');
 
@@ -8,17 +9,121 @@ const store = require('./redisStore');
 const engine = require('./gameEngine');
 
 const PORT = process.env.PORT || 3000;
+const PUBLIC_DIR = path.join(__dirname, '..', 'public');
+
+// Thời gian tự dọn phòng không còn người chơi online (ms)
+const OFFLINE_DELETE_FINISHED_MS = 15 * 1000;
+const OFFLINE_DELETE_LOBBY_MS = 45 * 1000;
+const OFFLINE_DELETE_PLAYING_MS = 60 * 1000;
+const IDLE_LOBBY_MAX_MS = 15 * 60 * 1000;
+const IDLE_FINISHED_MAX_MS = 5 * 60 * 1000;
+const IDLE_PLAYING_MAX_MS = 20 * 60 * 1000;
 
 const app = express();
+app.disable('x-powered-by');
+
+// Nén Gzip/Deflate siêu nhẹ cho HTML/CSS/JS/JSON (không cần cài thêm thư viện ngoài)
+const COMPRESSIBLE_RE = /^(text\/|application\/(javascript|json|manifest\+json)|image\/svg\+xml)/i;
+app.use((req, res, next) => {
+  const accept = req.headers['accept-encoding'] || '';
+  if (req.method !== 'GET' || (!accept.includes('gzip') && !accept.includes(' br'))) {
+    return next();
+  }
+  const origWrite = res.write.bind(res);
+  const origEnd = res.end.bind(res);
+  let chunks = [];
+  let intercepting = null;
+
+  function decide() {
+    if (intercepting !== null) return intercepting;
+    const ct = String(res.getHeader('Content-Type') || '');
+    const alreadyEncoded = Boolean(res.getHeader('Content-Encoding'));
+    intercepting = !alreadyEncoded && COMPRESSIBLE_RE.test(ct);
+    if (intercepting) {
+      res.removeHeader('Content-Length');
+      res.setHeader('Vary', 'Accept-Encoding');
+    }
+    return intercepting;
+  }
+
+  res.write = function (chunk, encoding, cb) {
+    if (decide()) {
+      if (chunk) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, encoding));
+      if (typeof encoding === 'function') encoding();
+      else if (typeof cb === 'function') cb();
+      return true;
+    }
+    return origWrite(chunk, encoding, cb);
+  };
+
+  res.end = function (chunk, encoding, cb) {
+    if (typeof chunk === 'function') {
+      cb = chunk;
+      chunk = null;
+    } else if (typeof encoding === 'function') {
+      cb = encoding;
+      encoding = undefined;
+    }
+    if (decide()) {
+      if (chunk) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, encoding));
+      const body = Buffer.concat(chunks);
+      chunks = [];
+      if (body.length < 512) {
+        res.setHeader('Content-Length', body.length);
+        return origEnd(body, cb);
+      }
+      res.setHeader('Content-Encoding', 'gzip');
+      zlib.gzip(body, { level: 6 }, (err, compressed) => {
+        if (err) return origEnd(body, cb);
+        res.setHeader('Content-Length', compressed.length);
+        return origEnd(compressed, cb);
+      });
+      return res;
+    }
+    return origEnd(chunk, encoding, cb);
+  };
+  next();
+});
+
+// Cache dài hạn (7 ngày, immutable) cho toàn bộ ảnh/âm thanh trong /assets để tiết kiệm tối đa băng thông
+app.use('/assets', express.static(path.join(PUBLIC_DIR, 'assets'), {
+  maxAge: '7d',
+  immutable: true,
+  etag: true,
+}));
+
+// Các file JS/CSS có ?v=... cache 1 ngày; index.html luôn kiểm tra ETag nhanh (no-cache)
+app.use(express.static(PUBLIC_DIR, {
+  maxAge: '1d',
+  etag: true,
+  setHeaders: (res, filePath) => {
+    if (filePath.endsWith('.html')) {
+      res.setHeader('Cache-Control', 'no-cache');
+    }
+  },
+}));
+
 const server = http.createServer(app);
 const io = new Server(server, {
   cors: {
     origin: '*',
     methods: ['GET', 'POST'],
   },
+  httpCompression: true,
+  perMessageDeflate: {
+    threshold: 1024,
+  },
+  pingInterval: 25000,
+  pingTimeout: 20000,
 });
 
-app.use(express.static(path.join(__dirname, '..', 'public')));
+// Timers & Rate Limits (per room / per socket)
+const roomTimers = new Map();
+const botTimers = new Map();
+const offlineRoomTimers = new Map();
+const offlinePlayerTimers = new Map(); // `${roomCode}:${playerId}` -> Timeout
+const lastChatAt = new Map();
+const lastEmoteAt = new Map();
 
 app.get('/health', (_req, res) => {
   res.json({
@@ -29,13 +134,7 @@ app.get('/health', (_req, res) => {
   });
 });
 
-// Timers & Rate Limits (per room / per socket)
-const roomTimers = new Map();
-const botTimers = new Map();
-const lastChatAt = new Map();
-const lastEmoteAt = new Map();
-
-function clearRoomTimers(code) {
+function clearTurnTimers(code) {
   if (roomTimers.has(code)) {
     clearTimeout(roomTimers.get(code));
     roomTimers.delete(code);
@@ -46,14 +145,117 @@ function clearRoomTimers(code) {
   }
 }
 
-function broadcastState(room) {
-  io.to(room.code).emit('room:state', engine.serializeRoom(room));
+function clearOfflineRoomTimer(code) {
+  if (offlineRoomTimers.has(code)) {
+    clearTimeout(offlineRoomTimers.get(code));
+    offlineRoomTimers.delete(code);
+  }
+}
+
+function clearOfflinePlayerTimer(code, playerId) {
+  const key = `${code}:${playerId}`;
+  if (offlinePlayerTimers.has(key)) {
+    clearTimeout(offlinePlayerTimers.get(key));
+    offlinePlayerTimers.delete(key);
+  }
+}
+
+function clearAllRoomTimers(code) {
+  clearTurnTimers(code);
+  clearOfflineRoomTimer(code);
+  for (const [k, t] of offlinePlayerTimers.entries()) {
+    if (k.startsWith(`${code}:`)) {
+      clearTimeout(t);
+      offlinePlayerTimers.delete(k);
+    }
+  }
+}
+
+function hasConnectedHuman(room) {
+  return Boolean(room && room.players.some((p) => !p.isBot && p.connected));
+}
+
+function hasAnyHuman(room) {
+  return Boolean(room && room.players.some((p) => !p.isBot));
+}
+
+async function destroyRoom(code, reason = 'empty') {
+  if (!code) return;
+  const upper = String(code).toUpperCase();
+  clearAllRoomTimers(upper);
+  await store.delete(upper);
+  io.in(upper).socketsLeave(upper);
+  console.log(`[Room] Deleted room ${upper} (${reason})`);
+}
+
+function ensureActiveHost(room) {
+  const currentHost = room.players.find((p) => p.id === room.hostId && !p.isBot && p.connected);
+  if (currentHost) return false;
+  const nextHost = room.players.find((p) => !p.isBot && p.connected)
+    || room.players.find((p) => !p.isBot);
+  if (nextHost && nextHost.id !== room.hostId) {
+    room.hostId = nextHost.id;
+    return true;
+  }
+  return false;
+}
+
+function scheduleOfflineRoomCleanup(room) {
+  const code = room.code.toUpperCase();
+  // Tạm dừng toàn bộ lượt Bot & timer tự đánh khi không còn ai online để không tốn CPU & Redis!
+  clearTurnTimers(code);
+  clearOfflineRoomTimer(code);
+
+  if (!hasAnyHuman(room)) {
+    destroyRoom(code, 'only_bots');
+    return;
+  }
+
+  room.allOfflineSince = room.allOfflineSince || Date.now();
+  const waitMs = room.status === 'finished'
+    ? OFFLINE_DELETE_FINISHED_MS
+    : room.status === 'lobby'
+      ? OFFLINE_DELETE_LOBBY_MS
+      : OFFLINE_DELETE_PLAYING_MS;
+
+  const timer = setTimeout(async () => {
+    offlineRoomTimers.delete(code);
+    const latest = await store.get(code);
+    if (!latest) return;
+    if (!hasConnectedHuman(latest)) {
+      await destroyRoom(code, `all_offline_${latest.status}`);
+    }
+  }, waitMs);
+  if (timer.unref) timer.unref();
+  offlineRoomTimers.set(code, timer);
+}
+
+function broadcastState(room, includeChat = false) {
+  io.to(room.code).emit('room:state', engine.serializeRoom(room, { includeChat }));
+}
+
+function isPlayerStillConnectedInRoom(code, playerId, ignoringSocketId = null) {
+  const roomSet = io.sockets.adapter.rooms.get(code);
+  if (!roomSet) return false;
+  for (const sid of roomSet) {
+    if (sid === ignoringSocketId) continue;
+    const s = io.sockets.sockets.get(sid);
+    if (s && s.data.playerId === playerId) return true;
+  }
+  return false;
 }
 
 function scheduleTurn(room, extraDelayMs = 0) {
-  clearRoomTimers(room.code);
+  clearTurnTimers(room.code);
   if (room.status !== 'playing') {
     room.turnDeadline = null;
+    return;
+  }
+
+  // Nếu cả phòng đều đã offline thì dừng ngay vòng lặp Bot, chờ xoá phòng!
+  if (!hasConnectedHuman(room)) {
+    room.turnDeadline = null;
+    scheduleOfflineRoomCleanup(room);
     return;
   }
 
@@ -61,7 +263,9 @@ function scheduleTurn(room, extraDelayMs = 0) {
   if (!current) return;
 
   const delay = Math.max(0, extraDelayMs);
-  room.turnDeadline = Date.now() + delay + room.settings.turnSeconds * 1000;
+  // Người chơi đang mất kết nối chỉ chờ 4s để không làm kẹt những người đang online khác
+  const turnWaitSec = current.connected ? room.settings.turnSeconds : 4;
+  room.turnDeadline = Date.now() + delay + turnWaitSec * 1000;
 
   if (current.isBot) {
     const bt = setTimeout(() => runBotAction(room.code, current.id), Math.max(600, delay + 500));
@@ -69,10 +273,13 @@ function scheduleTurn(room, extraDelayMs = 0) {
     return;
   }
 
-  // Timeout cho người chơi thật nếu AFK (tính sau khi animation trước chạy xong)
   const rt = setTimeout(async () => {
     const latest = await store.get(room.code);
     if (!latest || latest.status !== 'playing') return;
+    if (!hasConnectedHuman(latest)) {
+      scheduleOfflineRoomCleanup(latest);
+      return;
+    }
     const cur = latest.players[latest.turnIndex];
     if (!cur || cur.id !== current.id) return;
 
@@ -112,7 +319,7 @@ function scheduleTurn(room, extraDelayMs = 0) {
         }
       }
     }
-  }, delay + room.settings.turnSeconds * 1000 + 400);
+  }, delay + turnWaitSec * 1000 + 400);
 
   roomTimers.set(room.code, rt);
 }
@@ -128,6 +335,10 @@ function estimateMoveAnimMs(moveResult) {
 async function runBotAction(roomCode, botId) {
   const room = await store.get(roomCode);
   if (!room || room.status !== 'playing') return;
+  if (!hasConnectedHuman(room)) {
+    scheduleOfflineRoomCleanup(room);
+    return;
+  }
   const current = room.players[room.turnIndex];
   if (!current || current.id !== botId || !current.isBot) return;
 
@@ -142,16 +353,14 @@ async function runBotAction(roomCode, botId) {
     });
 
     if (rollRes.autoPassed) {
-      // Chờ animation xúc xắc (2.35s) chạy xong hẳn mới tới lượt kế tiếp
       scheduleTurn(room, 2400);
       await store.save(room);
       broadcastState(room);
     } else {
       await store.save(room);
       broadcastState(room);
-      // Chờ animation xúc xắc mờ hẳn rồi Bot mới cho ngựa nhảy
       const bt = setTimeout(() => runBotAction(roomCode, botId), 2350);
-      botTimers.set(room.code, bt);
+      botTimers.set(roomCode, bt);
     }
   } else if (room.turnPhase === 'move') {
     const horseId = engine.chooseBotMove(room);
@@ -167,13 +376,99 @@ async function runBotAction(roomCode, botId) {
   }
 }
 
+async function handleExplicitLeave(socket, roomCodeArg, playerIdArg) {
+  const code = String(roomCodeArg || socket.data.roomCode || '').trim().toUpperCase();
+  const pId = playerIdArg || socket.data.playerId;
+  socket.data.roomCode = null;
+  if (!code || !pId) return;
+
+  socket.leave(code);
+  clearOfflinePlayerTimer(code, pId);
+
+  const room = await store.get(code);
+  if (!room) return;
+
+  if (room.status === 'lobby') {
+    room.players = room.players.filter((p) => p.id !== pId);
+    if (!hasConnectedHuman(room)) {
+      await destroyRoom(code, 'left_empty_lobby');
+      return;
+    }
+    ensureActiveHost(room);
+    await store.save(room);
+    broadcastState(room);
+    return;
+  }
+
+  // Đang trong trận hoặc đã kết thúc:
+  const leaving = room.players.find((p) => p.id === pId);
+  if (leaving) {
+    leaving.connected = false;
+  }
+
+  // Nếu không còn người thật nào online trong phòng -> xoá phòng ngay lập tức!
+  if (!hasConnectedHuman(room)) {
+    await destroyRoom(code, 'last_human_left_match');
+    return;
+  }
+
+  // Nếu vẫn còn người thật khác đang chơi -> chuyển ghế người thoát thành Bot AI để ván đấu không bị kẹt
+  if (leaving && !leaving.isBot) {
+    leaving.isBot = true;
+    leaving.connected = true;
+    if (!leaving.name.startsWith('Bot ')) {
+      leaving.name = `Bot ${leaving.name}`.slice(0, 18);
+    }
+  }
+  ensureActiveHost(room);
+
+  if (room.status === 'playing' && room.players[room.turnIndex]?.id === pId) {
+    scheduleTurn(room, 300);
+  }
+  await store.save(room);
+  broadcastState(room);
+}
+
+// Bộ dọn rác định kỳ mỗi 60s để giải phóng RAM & Redis cho các phòng treo / không hoạt động
+const gcInterval = setInterval(async () => {
+  const now = Date.now();
+  for (const room of store.values()) {
+    const code = room.code;
+    const idleMs = now - (room.updatedAt || room.createdAt || now);
+
+    if (!hasAnyHuman(room)) {
+      await destroyRoom(code, 'gc_no_humans');
+      continue;
+    }
+    if (!hasConnectedHuman(room)) {
+      const offlineMs = now - (room.allOfflineSince || room.updatedAt || now);
+      if (offlineMs >= OFFLINE_DELETE_PLAYING_MS) {
+        await destroyRoom(code, 'gc_all_offline');
+        continue;
+      }
+    }
+    if (
+      (room.status === 'finished' && idleMs > IDLE_FINISHED_MAX_MS) ||
+      (room.status === 'lobby' && idleMs > IDLE_LOBBY_MAX_MS) ||
+      (room.status === 'playing' && idleMs > IDLE_PLAYING_MAX_MS)
+    ) {
+      await destroyRoom(code, `gc_idle_${room.status}`);
+    }
+  }
+}, 60 * 1000);
+if (gcInterval.unref) gcInterval.unref();
+
 io.on('connection', (socket) => {
   socket.data.roomCode = null;
   socket.data.playerId = null;
 
-  socket.on('room:create', async ({ playerId, name, avatar, horseSkins }, cb) => {
+  socket.on('room:create', async ({ playerId, name, avatar, horseSkins, stableSkin, preferredColor, preferredSlot }, cb) => {
     try {
       if (!playerId) return cb?.({ ok: false, error: 'Thiếu playerId.' });
+
+      if (socket.data.roomCode) {
+        await handleExplicitLeave(socket, socket.data.roomCode, socket.data.playerId);
+      }
 
       let code = engine.generateRoomCode();
       while (await store.get(code)) {
@@ -185,6 +480,9 @@ io.on('connection', (socket) => {
         name: (name || 'Chủ phòng').trim().slice(0, 18),
         avatar,
         horseSkins,
+        stableSkin,
+        preferredColor,
+        preferredSlot,
       });
 
       await store.save(room);
@@ -192,52 +490,92 @@ io.on('connection', (socket) => {
       socket.data.roomCode = code;
       socket.data.playerId = playerId;
 
-      cb?.({ ok: true, room: engine.serializeRoom(room) });
+      cb?.({ ok: true, room: engine.serializeRoom(room, { includeChat: true }) });
     } catch (err) {
       console.error('room:create error:', err);
       cb?.({ ok: false, error: 'Không thể tạo phòng.' });
     }
   });
 
-  socket.on('room:join', async ({ roomCode, playerId, name, avatar, horseSkins }, cb) => {
+  socket.on('room:join', async ({ roomCode, playerId, name, avatar, horseSkins, stableSkin, preferredColor, preferredSlot }, cb) => {
     try {
       const code = String(roomCode || '').trim().toUpperCase();
       if (!code || !playerId) return cb?.({ ok: false, error: 'Thiếu mã phòng.' });
 
-      const room = await store.get(code);
-      if (!room) return cb?.({ ok: false, error: `Không tìm thấy phòng "${code}".` });
+      if (socket.data.roomCode && socket.data.roomCode !== code) {
+        await handleExplicitLeave(socket, socket.data.roomCode, socket.data.playerId);
+      }
 
+      const room = await store.get(code);
+      if (!room) return cb?.({ ok: false, error: `Phòng "${code}" không tồn tại hoặc đã đóng do trống người.` });
+
+      const wasAllOffline = !hasConnectedHuman(room);
       const res = engine.addPlayerToRoom(room, {
         id: playerId,
         name: (name || '').trim().slice(0, 18),
         avatar,
         horseSkins,
+        stableSkin,
+        preferredColor,
+        preferredSlot,
       });
       if (!res.ok) return cb?.(res);
 
-      await store.save(room);
+      room.allOfflineSince = null;
+      clearOfflineRoomTimer(code);
+      clearOfflinePlayerTimer(code, playerId);
+      ensureActiveHost(room);
+
       socket.join(code);
       socket.data.roomCode = code;
       socket.data.playerId = playerId;
 
-      broadcastState(room);
-      cb?.({ ok: true, room: engine.serializeRoom(room), reconnected: res.reconnected });
+      // Nếu phòng đang chơi mà trước đó tạm dừng do mọi người offline, nay có người quay lại -> tiếp tục lượt!
+      if (wasAllOffline && room.status === 'playing') {
+        scheduleTurn(room, 600);
+      }
+
+      await store.save(room);
+      broadcastState(room, false);
+      cb?.({ ok: true, room: engine.serializeRoom(room, { includeChat: true }), reconnected: res.reconnected });
     } catch (err) {
       console.error('room:join error:', err);
       cb?.({ ok: false, error: 'Lỗi khi vào phòng.' });
     }
   });
 
-  socket.on('room:updateSkins', async ({ roomCode, playerId, horseSkins }, cb) => {
+  socket.on('room:leave', async ({ roomCode, playerId } = {}, cb) => {
+    try {
+      await handleExplicitLeave(socket, roomCode, playerId);
+      cb?.({ ok: true });
+    } catch (err) {
+      console.error('room:leave error:', err);
+      cb?.({ ok: false });
+    }
+  });
+
+  socket.on('room:changeSlot', async ({ roomCode, playerId, targetSlot }, cb) => {
     const room = await store.get(roomCode);
     if (!room) return cb?.({ ok: false, error: 'Phòng không tồn tại.' });
 
-    const res = engine.updatePlayerSkins(room, playerId, horseSkins);
+    const res = engine.changePlayerSlot(room, playerId, Number(targetSlot));
     if (!res.ok) return cb?.(res);
 
     await store.save(room);
     broadcastState(room);
-    cb?.({ ok: true, horseSkins: res.horseSkins });
+    cb?.({ ok: true, slot: res.slot });
+  });
+
+  socket.on('room:updateSkins', async ({ roomCode, playerId, horseSkins, stableSkin }, cb) => {
+    const room = await store.get(roomCode);
+    if (!room) return cb?.({ ok: false, error: 'Phòng không tồn tại.' });
+
+    const res = engine.updatePlayerSkins(room, playerId, horseSkins, stableSkin);
+    if (!res.ok) return cb?.(res);
+
+    await store.save(room);
+    broadcastState(room);
+    cb?.({ ok: true, horseSkins: res.horseSkins, stableSkin: res.stableSkin });
   });
 
   socket.on('room:settings', async ({ roomCode, playerId, patch }, cb) => {
@@ -315,7 +653,14 @@ io.on('connection', (socket) => {
     if (!room) return cb?.({ ok: false, error: 'Phòng không tồn tại.' });
     if (room.hostId !== playerId) return cb?.({ ok: false, error: 'Chỉ chủ phòng mới chơi lại được.' });
 
-    clearRoomTimers(room.code);
+    clearTurnTimers(room.code);
+    // Loại bỏ những người thật đã offline khỏi phòng chờ ván mới
+    room.players = room.players.filter((p) => p.isBot || p.connected);
+    if (!hasConnectedHuman(room)) {
+      await destroyRoom(room.code, 'rematch_no_humans');
+      return cb?.({ ok: false });
+    }
+    ensureActiveHost(room);
     room.status = 'lobby';
     room.winnerId = null;
     room.validMoves = [];
@@ -387,7 +732,7 @@ io.on('connection', (socket) => {
     };
 
     room.chat.push(msg);
-    if (room.chat.length > 60) room.chat = room.chat.slice(-60);
+    if (room.chat.length > 25) room.chat = room.chat.slice(-25);
 
     await store.save(room);
     io.to(room.code).emit('chat:message', msg);
@@ -426,12 +771,57 @@ io.on('connection', (socket) => {
     const { roomCode, playerId } = socket.data;
     if (!roomCode || !playerId) return;
 
-    const room = await store.get(roomCode);
+    const code = String(roomCode).toUpperCase();
+    // Nếu người chơi vẫn còn kết nối ở một tab/socket mới khác thì bỏ qua
+    if (isPlayerStillConnectedInRoom(code, playerId, socket.id)) return;
+
+    const room = await store.get(code);
     if (!room) return;
     const p = room.players.find((pl) => pl.id === playerId);
-    if (p) {
-      p.connected = false;
+    if (!p) return;
+
+    p.connected = false;
+    p.disconnectedAt = Date.now();
+
+    // Trường hợp 1: Toàn bộ người thật trong phòng đều đã offline -> tạm dừng ngay Bot & hẹn xoá phòng!
+    if (!hasConnectedHuman(room)) {
+      room.allOfflineSince = Date.now();
+      scheduleOfflineRoomCleanup(room);
       await store.save(room);
+      return;
+    }
+
+    // Trường hợp 2: Vẫn còn người thật khác đang online trong phòng
+    const hostChanged = ensureActiveHost(room);
+
+    if (room.status === 'lobby') {
+      // Nếu người chơi rớt mạng ở phòng chờ quá 45s không vào lại -> tự xoá khỏi ghế phòng chờ
+      clearOfflinePlayerTimer(code, playerId);
+      const pt = setTimeout(async () => {
+        offlinePlayerTimers.delete(`${code}:${playerId}`);
+        const latest = await store.get(code);
+        if (!latest || latest.status !== 'lobby') return;
+        const target = latest.players.find((pl) => pl.id === playerId);
+        if (target && !target.connected) {
+          latest.players = latest.players.filter((pl) => pl.id !== playerId);
+          if (!hasConnectedHuman(latest)) {
+            await destroyRoom(code, 'lobby_offline_prune_empty');
+            return;
+          }
+          ensureActiveHost(latest);
+          await store.save(latest);
+          broadcastState(latest);
+        }
+      }, OFFLINE_DELETE_LOBBY_MS);
+      if (pt.unref) pt.unref();
+      offlinePlayerTimers.set(`${code}:${playerId}`, pt);
+    } else if (room.status === 'playing' && room.players[room.turnIndex]?.id === playerId) {
+      // Nếu đang tới lượt người vừa rớt mạng -> rút ngắn thời gian chờ xuống 4s để bàn không bị treo
+      scheduleTurn(room, 0);
+    }
+
+    await store.save(room);
+    if (hostChanged || room.status === 'lobby') {
       broadcastState(room);
     }
   });

@@ -1,11 +1,11 @@
-// Cờ Cá Ngựa Tết & Greek Skins Audio Engine
-// Uses Web Audio API (AudioBuffer) for ALL SFX so rapid hops & socket-triggered sounds
-// NEVER get blocked by Safari/Chrome autoplay policies and play with 0ms latency!
+// Cờ Cá Ngựa Tết & Custom Skins On-Demand Audio Engine
+// Ultra-lightweight: zero audio downloads before user interaction or while muted,
+// on-demand AudioBuffer caching so each sound is fetched at most once!
 window.SFX = (() => {
   const BGM_TRACKS = {
-    menu: '/assets/tet/audio/bgm/bgm_menu.mp3',
-    lobby: '/assets/tet/audio/bgm/bgm_lobby.mp3',
-    game: '/assets/tet/audio/bgm/bgm_game.mp3',
+    menu: '/assets/tet/audio/bgm/bgm_menu.m4a',
+    lobby: '/assets/tet/audio/bgm/bgm_lobby.m4a',
+    game: '/assets/tet/audio/bgm/bgm_game.m4a',
   };
 
   const SFX_FILES = {
@@ -31,11 +31,12 @@ window.SFX = (() => {
   const BGM_VOLUME = 0.22;
 
   let muted = localStorage.getItem('ccn_muted') === '1';
-  let currentBgmKey = null;
+  let userUnlocked = false;
+  let desiredBgmKey = 'menu';
+  let loadedBgmKey = null;
   let currentBgmAudio = null;
   let audioCtx = null;
 
-  // Decoded AudioBuffer cache + in-flight promise cache
   const bufferCache = new Map();
   const loadingCache = new Map();
 
@@ -63,7 +64,6 @@ window.SFX = (() => {
         return res.arrayBuffer();
       })
       .then((ab) => new Promise((resolve, reject) => {
-        // Support both callback and promise forms of decodeAudioData (Safari compatibility)
         const p = ctx.decodeAudioData(ab, resolve, reject);
         if (p && typeof p.then === 'function') p.then(resolve, reject);
       }))
@@ -82,7 +82,7 @@ window.SFX = (() => {
   }
 
   function playUrl(url, volume = 0.9, playbackRate = 1.0) {
-    if (muted || !url) return;
+    if (muted || !url || !userUnlocked) return;
     const ctx = getCtx();
     if (!ctx) return;
 
@@ -110,48 +110,58 @@ window.SFX = (() => {
     }
   }
 
-  function preloadSkin(skinId) {
-    if (!skinId || !GREEK_SKINS.has(skinId)) return;
-    ['exit', 'hop', 'kick', 'goal'].forEach((act) => {
-      loadBuffer(`/assets/skins/sfx/horse_${skinId}_${act}.mp3`);
-    });
-  }
+  // Lazy no-op on room start: sounds load on first actual use & cache in memory to save initial bandwidth!
+  function preloadSkin(_skinId) {}
 
-  function preloadCoreSfx() {
-    Object.values(SFX_FILES).forEach((url) => loadBuffer(url));
-  }
+  function syncBgmPlayback() {
+    if (muted || !userUnlocked || !desiredBgmKey) {
+      if (currentBgmAudio && !currentBgmAudio.paused) {
+        currentBgmAudio.pause();
+      }
+      return;
+    }
+    const src = BGM_TRACKS[desiredBgmKey];
+    if (!src) return;
 
-  function tryStartBgm() {
-    if (muted || !currentBgmAudio) return;
-    const p = currentBgmAudio.play();
+    if (loadedBgmKey === desiredBgmKey && currentBgmAudio) {
+      if (currentBgmAudio.paused) {
+        const p = currentBgmAudio.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      }
+      return;
+    }
+
+    if (currentBgmAudio) {
+      currentBgmAudio.pause();
+      currentBgmAudio.src = '';
+    }
+    loadedBgmKey = desiredBgmKey;
+    const audio = new Audio();
+    audio.preload = 'auto';
+    audio.loop = true;
+    audio.volume = BGM_VOLUME;
+    audio.src = src;
+    currentBgmAudio = audio;
+    const p = audio.play();
     if (p && typeof p.catch === 'function') p.catch(() => {});
   }
 
   function unlockAudio() {
+    if (userUnlocked) return;
+    userUnlocked = true;
     getCtx();
-    preloadCoreSfx();
-    tryStartBgm();
+    if (!muted) {
+      loadBuffer(SFX_FILES.click);
+      syncBgmPlayback();
+    }
   }
-  window.addEventListener('pointerdown', unlockAudio, { passive: true });
-  window.addEventListener('keydown', unlockAudio, { passive: true });
+  window.addEventListener('pointerdown', unlockAudio, { passive: true, once: true });
+  window.addEventListener('keydown', unlockAudio, { passive: true, once: true });
 
   function playBGM(key) {
-    const src = BGM_TRACKS[key];
-    if (!src) return;
-    if (currentBgmKey === key && currentBgmAudio) {
-      if (!muted && currentBgmAudio.paused) tryStartBgm();
-      return;
-    }
-    if (currentBgmAudio) {
-      currentBgmAudio.pause();
-      currentBgmAudio.currentTime = 0;
-    }
-    currentBgmKey = key;
-    const audio = new Audio(src);
-    audio.loop = true;
-    audio.volume = BGM_VOLUME;
-    currentBgmAudio = audio;
-    tryStartBgm();
+    if (!BGM_TRACKS[key]) return;
+    desiredBgmKey = key;
+    syncBgmPlayback();
   }
 
   function playSfx(key, volume = 0.85, rate = 1.0) {
@@ -170,13 +180,7 @@ window.SFX = (() => {
   function setMuted(nextMuted) {
     muted = Boolean(nextMuted);
     localStorage.setItem('ccn_muted', muted ? '1' : '0');
-    if (currentBgmAudio) {
-      if (muted) {
-        currentBgmAudio.pause();
-      } else {
-        tryStartBgm();
-      }
-    }
+    syncBgmPlayback();
     return muted;
   }
 
